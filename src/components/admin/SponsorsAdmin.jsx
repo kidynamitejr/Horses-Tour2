@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { AdminField, AdminImageField } from "./AdminFields"
 import { rowFields, useAdminRows } from "./useAdminRows"
-import { AD_DESIGNS, adKey, designPictures } from "../../data/adCreatives"
+import { AD_DESIGNS, designPictures, fullLink, isDesignAd } from "../../data/adCreatives"
 
 // Admin > Sponsors: add or edit ads (Advertisements tab), with images
 // from the camera roll and optional start / end dates.
@@ -54,11 +54,10 @@ function SponsorsAdmin() {
   const designs = AD_DESIGNS.filter((d) => !used.includes(`${d.file}-tall`) && !used.includes(`${d.file}-wide`))
 
   async function addDesign(design) {
-    // Same link (and dates) as that sponsor's existing ad.
-    const key = adKey(design.sponsor)
-    const twin = ads.find((r) => adKey(r.fields["Advertisement Title"]).includes(key.replace(/stuff$/, ""))
-      || adKey(r.fields["Store Link"]).includes(key.replace(/stuff$/, "")))
-    const link = (twin?.fields["Store Link"] || "").trim() || window.prompt(`Link for the ${design.sponsor} ad:`, "https://")
+    // Same store link as the sponsor's original ad (the first one that
+    // isn't a ready-made design).
+    const twin = ads.find((r) => !isDesignAd(r.fields) && fullLink(r.fields["Store Link"]))
+    const link = fullLink(twin?.fields["Store Link"] || window.prompt(`Link for the ${design.sponsor} ad:`, "https://"))
     if (!link || link === "https://") return
     const pics = designPictures(design)
     setBusy(true)

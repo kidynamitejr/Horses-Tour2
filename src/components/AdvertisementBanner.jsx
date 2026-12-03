@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { getAdvertisements } from "../data/googleSheets"
 import { trackAd } from "../data/liveScoring"
+import { fullLink, isDesignAd } from "../data/adCreatives"
 
 // How long each ad stays up before the next one slides up into place.
 const SLIDE_MS = 6000
@@ -12,10 +13,17 @@ function parseDay(text) {
   return new Date(parts[2] < 100 ? 2000 + parts[2] : parts[2], parts[0] - 1, parts[1])
 }
 
-// One slide per running ad (each row in Admin > Sponsors).
-function buildSlides(running) {
+// One slide per running ad (each row in Admin > Sponsors). The
+// ready-made designs always go to the same store as the sponsor's own
+// (original) ad, whatever link got saved on their row.
+function buildSlides(running, all) {
+  const original = all.find((ad) => !isDesignAd(ad) && fullLink(ad["Store Link"]))
+  const storeLink = original ? fullLink(original["Store Link"]) : ""
   return running
-    .map((ad) => ({ ad, desktop: ad["Store Picture Desktop"], mobile: ad["Store Picture Mobile"] }))
+    .map((ad) => {
+      const link = isDesignAd(ad) && storeLink ? storeLink : fullLink(ad["Store Link"])
+      return { ad, link, desktop: ad["Store Picture Desktop"], mobile: ad["Store Picture Mobile"] }
+    })
     .filter((s) => s.desktop || s.mobile)
 }
 
@@ -23,7 +31,7 @@ function AdSlide({ slide, field, className, onClick }) {
   const title = slide.ad["Advertisement Title"] || "Shop our store"
   return (
     <a
-      href={slide.ad["Store Link"]}
+      href={slide.link}
       target="_blank"
       rel="noopener noreferrer sponsored"
       className={`ad-banner-link ad-slide${className ? ` ${className}` : ""}`}
@@ -60,7 +68,7 @@ function AdvertisementBanner() {
         })
         .sort((a, b) => Number(a["Advertisement #"]) - Number(b["Advertisement #"]))
 
-      const list = buildSlides(running)
+      const list = buildSlides(running, rows)
 
       // Warm the cache so each slide is ready before it slides in.
       list.forEach((s) => [s.desktop, s.mobile].forEach((src) => {

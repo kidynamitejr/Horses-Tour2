@@ -23,3 +23,17 @@ export function designPictures(design) {
 export function adKey(text) {
   return String(text || "").toLowerCase().replace(/[^a-z0-9]/g, "")
 }
+
+// True for a sheet row whose pictures are one of the ready-made designs.
+export function isDesignAd(ad) {
+  const pics = `${ad?.["Store Picture Desktop"] || ""} ${ad?.["Store Picture Mobile"] || ""}`
+  return AD_DESIGNS.some((d) => pics.includes(`/images/ads/${d.file}-`))
+}
+
+// "ebay.com/str/x" -> "https://ebay.com/str/x" (without it the browser
+// treats the link as a page on this site).
+export function fullLink(link) {
+  const text = String(link || "").trim()
+  if (!text) return ""
+  return /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text.replace(/^\/+/, "")}`
+}
