@@ -548,8 +548,10 @@ function eventTeams(matchTable, matchEventId, newScores) {
 // Match Entry Placement for an event where every team has a score: each
 // team finishes 1 + the number of teams ahead of it on Team Score and then
 // the tiebreak. A Placement formula is left alone unless the tiebreak moves
-// that team; a plain value is kept up to date.
-function placementChanges(matchTable, teams, holesOf) {
+// that team; a plain value is kept up to date. With `strict`, a formula
+// that works out to the wrong place is replaced too (the sheet's formula
+// expects two rows per team, so a player marked as a no-show throws it off).
+function placementChanges(matchTable, teams, holesOf, strict) {
   const col = matchTable.values[0].map((h) => clean(h).toLowerCase()).indexOf("placement")
   if (col < 0) return []
   const letters = Object.keys(teams)
@@ -561,7 +563,7 @@ function placementChanges(matchTable, teams, holesOf) {
       || (teams[o].score === score && compareTiebreak(holesOf(o), holesOf(t)) < 0)).length
     teams[t].rows.forEach((r) => {
       const isFormula = Boolean(matchTable.formulas[r] && matchTable.formulas[r][col])
-      if (isFormula ? place === plain : Number(matchTable.values[r][col]) === place) return
+      if (isFormula && !strict ? place === plain : Number(matchTable.values[r][col]) === place) return
       changes.push({ table: matchTable, row: r, col: col, value: place, label: clean(matchTable.values[r][MATCH_COLS.player]) + " (team " + t + ") Placement = " + place + " (tiebreak)" })
     })
   })
@@ -646,7 +648,9 @@ function winnerChange(eventsTable, matchTable, matchEventId, newScores, holesOf)
   const changes = []
   queueCell(changes, eventsTable, r, EVENTS_COLS.winner, winner, "Events Winner (G) = " + winner)
   queueCell(changes, eventsTable, r, EVENTS_COLS.status, "Played", "Events Status (F) = Played")
-  return { changes: changes.concat(placementChanges(matchTable, teams, holesOf)), winner: winner }
+  // With a no-show in the event the sheet's Placement formula is off, so every place is written.
+  const strict = Object.keys(noShowNames(matchEventId)).length > 0
+  return { changes: changes.concat(placementChanges(matchTable, teams, holesOf, strict)), winner: winner }
 }
 
 // Submits one team (or every team with scores). With dryRun nothing is
@@ -1788,6 +1792,7 @@ function setNoShow(body) {
     dropFromLiveScores(eventId, name)
     renameHoleRow(eventName, team, mateNames.concat(name), mateNames)
     editWinner(eventId, mateNames.concat(name), mateNames)
+    fixPlacements(eventId, eventName)
     return { ok: true }
   }
 
@@ -1806,7 +1811,32 @@ function setNoShow(body) {
   addBackToLiveScores(eventId, mateNames, name)
   renameHoleRow(eventName, team, mateNames, mateNames.concat(name))
   editWinner(eventId, mateNames, mateNames.concat(name))
+  fixPlacements(eventId, eventName)
   return { ok: true }
+}
+
+// Every team's Placement for the event, once all teams have a score.
+function fixPlacements(eventId, eventName) {
+  SpreadsheetApp.flush()
+  const matchTable = readTable(sheetById(MATCH_SHEET_ID))
+  const teams = eventTeams(matchTable, eventId)
+  const letters = Object.keys(teams)
+  if (!letters.length || letters.some((t) => teams[t].score == null)) return
+  const holeSheet = SpreadsheetApp.getActive().getSheetByName(HOLE_SHEET)
+  const holeTable = holeSheet ? readTable(holeSheet) : { values: [] }
+  const holesOf = (team) => holeScores(holeTable, eventName, teams[team].players, team)
+  placementChanges(matchTable, teams, holesOf, true)
+    .forEach((ch) => ch.table.sheet.getRange(ch.row + 1, ch.col + 1).setValue(ch.value))
+}
+
+// Run once from the Apps Script editor to fix Placement on every played
+// event (e.g. after a no-show was marked before this fix existed).
+function fixAllPlacements() {
+  const eventsTable = readTable(sheetById(EVENTS_SHEET_ID))
+  const nameCol = eventsTable.values[0].map((h) => clean(h).toLowerCase()).indexOf("event name")
+  eventsTable.values.slice(1).forEach((row) => {
+    if (clean(row[EVENTS_COLS.winner]) && nameCol >= 0) fixPlacements(clean(row[EVENTS_COLS.event]), clean(row[nameCol]))
+  })
 }
 
 // The team's total strokes from its score to par, or 0 without pars.
