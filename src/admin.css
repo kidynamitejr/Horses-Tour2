@@ -852,6 +852,8 @@ html[data-theme="dark"] .adm-nav-group button.active svg {
 .rla-rule button,
 .adx-actions button:not(.adx-save),
 .rda-team button,
+.rda-noshow button,
+.rda-noshow-pick button,
 .rda-board-head button:not(.adx-save),
 .pl-photo-row button,
 .af-image-actions button {
@@ -1592,6 +1594,47 @@ html[data-theme="dark"] .rla-cat-head h4 {
 }
 
 .rda-totals small {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rda-noshows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.rda-noshow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.rda-noshow b {
+  color: var(--ink);
+}
+
+.rda-noshow-pick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rda-noshow-pick small {
   flex-basis: 100%;
   color: var(--muted);
   font-size: 12px;
