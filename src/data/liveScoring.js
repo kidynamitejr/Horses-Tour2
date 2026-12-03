@@ -453,6 +453,13 @@ export function adminSaveCard(payload) {
   return post({ action: "adminSaveCard", ...payload }, 90000)
 }
 
+// Mark a player as a no-show for an event (out: true), or undo it (Admin).
+// The teams stay as they are; the round counts for the teammate only.
+export function setNoShow(payload) {
+  if (useMock) return Promise.resolve({ ok: true })
+  return post({ action: "setNoShow", ...payload }, 60000)
+}
+
 // ---- Site settings (announcement banner) ----
 const SETTINGS_CACHE = "ht-settings"
 

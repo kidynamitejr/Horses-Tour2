@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { adminSaveCard, flushQueue, submitAll } from "../../data/liveScoring"
+import { adminSaveCard, flushQueue, setNoShow, submitAll } from "../../data/liveScoring"
 import { formatToPar, isSubmitted, isToday, officialCard, summarizeCard, teamCard, useLiveEvent } from "../../utils/liveEvent"
 
 // Admin > Round: a game-day dashboard (every team's progress, Submit all)
@@ -163,6 +163,31 @@ function RoundAdmin() {
   })
   const team = teams.find((t) => t.letter === fixTeam)
   const liveNow = isToday(event)
+  const noShows = state?.noShows || []
+  const letterLabel = (letter) => teams.find((t) => t.letter === letter)?.label || `Team ${letter}`
+
+  // A player who didn't show: the team stays, the round counts for the
+  // teammate only (100% of the contributions) and stays out of the
+  // no-show's stats. Undo puts them back on the team.
+  async function markNoShow(player, out) {
+    const question = out
+      ? `Mark ${player} as a no-show for ${live.eventName}? Their teammate gets the round to themselves, and this game stays out of ${player}'s stats.`
+      : `Put ${player} back on their team for ${live.eventName}?`
+    if (!window.confirm(question)) return
+    setBusy(true)
+    setMessage("")
+    try {
+      await setNoShow({ event: eventId, eventName: live.eventName, course: live.course, player, out })
+      setMessage(out
+        ? `${player} is marked as a no-show. The site's results catch up within a few minutes.`
+        : `${player} is back on the team. Use Fix card to enter their contributions if needed.`)
+      await refresh()
+    } catch (err) {
+      setMessage(err.message || "Couldn't save that.")
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function sendAll() {
     if (!window.confirm("Submit every finished card to Hole by Hole and Match Entry?")) return
@@ -209,6 +234,16 @@ function RoundAdmin() {
         </div>
         {message && <p className="adx-message">{message}</p>}
         {teams.length === 0 && !loading && <p className="adx-muted">No teams set for this event yet.</p>}
+        {noShows.length > 0 && (
+          <div className="rda-noshows">
+            {noShows.map((n) => (
+              <span key={n.player} className="rda-noshow">
+                <b>{n.player}</b> didn&apos;t show ({letterLabel(n.team)})
+                <button type="button" onClick={() => markNoShow(n.player, false)} disabled={busy}>Undo</button>
+              </span>
+            ))}
+          </div>
+        )}
         <div className="rda-teams">
           {rows.map((r) => (
             <div key={r.letter} className={`rda-team${r.submitted ? " is-done" : ""}`}>
@@ -237,6 +272,17 @@ function RoundAdmin() {
           <p className="adx-muted">
             Works for any round, even after it&apos;s locked. Saving a full card resubmits it to Hole by Hole and Match Entry.
           </p>
+          {team.players.length > 1 && (
+            <div className="rda-noshow-pick">
+              <span>Someone didn&apos;t show?</span>
+              {team.players.map((name) => (
+                <button type="button" key={name} onClick={() => markNoShow(name, true)} disabled={busy}>
+                  {name.split(" ")[0]} didn&apos;t show
+                </button>
+              ))}
+              <small>The team stays as it is. Their teammate gets 100% of the contributions, and the game stays out of the no-show&apos;s stats.</small>
+            </div>
+          )}
           <CardFixer
             key={`${eventId}-${team.letter}-${state ? 1 : 0}-${live.holeRows.length}-${live.matchEntry.length}-${pars ? 1 : 0}`}
             live={live}

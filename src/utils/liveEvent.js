@@ -51,10 +51,14 @@ export function formatToPar(value) {
 
 // Teams for an event come from the Match Entry tab (one row per player
 // with a team letter), shown as Team 1, Team 2... in letter order.
-function buildTeams(matchEntry, eventId) {
+// Players marked as no-shows (the live state's noShows) are left off, even
+// before the published Match Entry catches up.
+function buildTeams(matchEntry, eventId, noShows = []) {
+  const out = new Set(noShows.map((n) => (n.player || "").trim().toLowerCase()))
   const byLetter = {}
   matchEntry.forEach((row) => {
     if (row["Event ID"] !== eventId || !row.Player || !row.Team) return
+    if (out.has(row.Player.trim().toLowerCase())) return
     const letter = row.Team.trim()
     if (!byLetter[letter]) byLetter[letter] = []
     byLetter[letter].push(row.Player.trim())
@@ -244,7 +248,7 @@ export function useLiveEvent(eventIdParam) {
     baseId,
     holeRows,
     matchEntry,
-    teams: baseId ? buildTeams(matchEntry, baseId) : [],
+    teams: baseId ? buildTeams(matchEntry, baseId, practice ? [] : state?.noShows) : [],
     playerIds,
     state,
     setState,

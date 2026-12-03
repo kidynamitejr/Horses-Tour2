@@ -78,7 +78,7 @@ const ADMIN_ACTIONS = [
   "adStats", "clearAdStats", "saveNews", "deleteNews", "deletePhoto",
   "adminData", "saveAdminRow", "deleteAdminRow", "allPars", "savePars",
   "uploadAsset", "saveSettings", "adminSaveCard", "saveAward", "deleteAward",
-  "alertsStatus", "sendNotification",
+  "alertsStatus", "sendNotification", "setNoShow",
 ]
 
 const LIVE_HEADERS = [
@@ -190,6 +190,7 @@ function handlePost(e) {
     if (body.action === "uploadAsset") return json(uploadAsset(body))
     if (body.action === "saveSettings") return json(saveSettings(body))
     if (body.action === "adminSaveCard") return json(adminSaveCard(body))
+    if (body.action === "setNoShow") return json(setNoShow(body))
     if (body.action === "saveAward") return json(saveAward(body))
     if (body.action === "deleteAward") return json(deleteAward(body))
     if (body.action === "save") return json(saveHole(body))
@@ -271,6 +272,7 @@ function getState(eventId, course, eventName) {
     scores: scores,
     submitted: submittedTeams(eventName),
     submittedPairs: submittedPairs(eventName),
+    noShows: readNoShows(eventId),
     serverTime: new Date().toISOString(),
   }
 }
@@ -436,17 +438,20 @@ function teamsWithScores(eventId) {
 function planTeam(eventId, team, pars) {
   const card = liveCard(eventId, team)
   const toPar = []
+  let strokes = 0
   for (let h = 1; h <= 18; h++) {
     if (!card.strokes[h]) {
       return { team: team, error: "Hole " + h + " has no score yet.", holes: Object.keys(card.strokes).length }
     }
     toPar.push(card.strokes[h] - pars[h - 1])
+    strokes += card.strokes[h]
   }
   return {
     team: team,
     players: card.players,
     toPar: toPar,
     teamScore: toPar.reduce((a, b) => a + b, 0),
+    strokes: strokes,
     contributions: card.contributions,
   }
 }
@@ -591,10 +596,21 @@ function applyTiebreaksToPastEvents() {
 }
 
 // Match Entry: each player's row for the event gets D (Team Score) and E
-// (Contributions).
+// (Contributions). A player marked as a no-show is skipped, and someone
+// playing alone gets every contribution (the team's strokes when none
+// were entered), so they count as 100%.
 function matchEntryChanges(matchTable, matchEventId, plan, missing) {
   const changes = []
-  plan.players.forEach((name, i) => {
+  const out = noShowNames(matchEventId)
+  const playing = plan.players
+    .map((name, i) => ({ name: name, contributions: Number(plan.contributions[i]) || 0 }))
+    .filter((p) => !out[p.name.toLowerCase()])
+  if (playing.length === 1) {
+    const pooled = plan.contributions.reduce((t, v) => t + (Number(v) || 0), 0)
+    playing[0].contributions = pooled || plan.strokes || 0
+  }
+  playing.forEach((p) => {
+    const name = p.name
     const r = matchTable.values.findIndex((row, idx) =>
       idx > 0 && clean(row[MATCH_COLS.event]) === matchEventId && clean(row[MATCH_COLS.player]) === name)
     if (r < 0) {
@@ -602,7 +618,7 @@ function matchEntryChanges(matchTable, matchEventId, plan, missing) {
       return
     }
     queueCell(changes, matchTable, r, MATCH_COLS.score, plan.teamScore, name + " Team Score (D) = " + plan.teamScore)
-    queueCell(changes, matchTable, r, MATCH_COLS.contributions, plan.contributions[i], name + " Contributions (E) = " + plan.contributions[i])
+    queueCell(changes, matchTable, r, MATCH_COLS.contributions, p.contributions, name + " Contributions (E) = " + p.contributions)
   })
   return changes
 }
@@ -1685,6 +1701,175 @@ function adminSaveCard(body) {
     contributionTotals: body.contributionTotals,
   }, team, true)
   return { ok: result.ok, submitted: result.ok, error: result.error, writes: result.writes }
+}
+
+// ---- Players who didn't show (Admin > Round) ----
+// Marking a player out of an event keeps the teams as they are and counts
+// the round for their teammate only, the same way Match Entry already
+// shows a player who sat a game out:
+//  - their Match Entry row stays, with C (Team), D (Team Score) and
+//    E (Contributions) cleared, so the game stays out of their stats
+//  - their teammate gets every contribution (100%), or the team's total
+//    strokes when no contributions were entered
+//  - the team's Live Scores rows, Hole by Hole name and the Events Winner
+//    drop the player
+// The "No Shows" tab remembers it, so resubmitting the card never writes
+// the player back in. Undo (out: false) puts the player back on the team.
+const NO_SHOW_SHEET = "No Shows"
+
+function noShowSheet() {
+  const book = SpreadsheetApp.getActive()
+  let sheet = book.getSheetByName(NO_SHOW_SHEET)
+  if (!sheet) {
+    sheet = book.insertSheet(NO_SHOW_SHEET)
+    sheet.getRange(1, 1, 1, 4).setValues([["Event ID", "Player", "Team", "Marked"]]).setFontWeight("bold")
+    sheet.setFrozenRows(1)
+  }
+  return sheet
+}
+
+// [{ player, team }] for one event.
+function readNoShows(eventId) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(NO_SHOW_SHEET)
+  if (!sheet || !clean(eventId)) return []
+  return sheet.getDataRange().getValues().slice(1)
+    .filter((r) => clean(r[0]) === clean(eventId) && clean(r[1]))
+    .map((r) => ({ player: clean(r[1]), team: clean(r[2]) }))
+}
+
+// { "trent tyler": true } for one event.
+function noShowNames(eventId) {
+  const names = {}
+  readNoShows(eventId).forEach((n) => { names[n.player.toLowerCase()] = true })
+  return names
+}
+
+function sameName(a, b) {
+  return clean(a).toLowerCase() === clean(b).toLowerCase()
+}
+
+function setNoShow(body) {
+  const eventId = clean(body.event)
+  const player = clean(body.player)
+  const eventName = clean(body.eventName)
+  if (!eventId || !player) return { ok: false, error: "Pick an event and a player." }
+  const matchSheet = sheetById(MATCH_SHEET_ID)
+  if (!matchSheet) return { ok: false, error: "The Match Entry tab is missing." }
+  const table = readTable(matchSheet)
+  const inEvent = (i) => i > 0 && clean(table.values[i][MATCH_COLS.event]) === eventId
+  const r = table.values.findIndex((row, i) => inEvent(i) && sameName(row[MATCH_COLS.player], player))
+  if (r < 0) return { ok: false, error: player + " has no Match Entry row for this event." }
+  const name = clean(table.values[r][MATCH_COLS.player])
+  const set = (row, col, value) => {
+    if (!(table.formulas[row] && table.formulas[row][col])) matchSheet.getRange(row + 1, col + 1).setValue(value)
+  }
+  const num = (v) => Number(v) || 0
+  const sheet = noShowSheet()
+  const records = sheet.getDataRange().getValues()
+  const record = records.findIndex((row, i) => i > 0 && clean(row[0]) === eventId && sameName(row[1], name))
+
+  if (body.out) {
+    if (record > 0) return { ok: true }
+    const team = clean(table.values[r][MATCH_COLS.team])
+    if (!team) return { ok: false, error: name + " isn't on a team for this event." }
+    const mates = table.values.map((row, i) => i)
+      .filter((i) => i !== r && inEvent(i) && clean(table.values[i][MATCH_COLS.team]) === team)
+    const mateNames = mates.map((i) => clean(table.values[i][MATCH_COLS.player]))
+    if (mates.length === 1) {
+      const m = mates[0]
+      const pooled = num(table.values[m][MATCH_COLS.contributions]) + num(table.values[r][MATCH_COLS.contributions])
+      const total = pooled || teamStrokes(body.course, table.values[m][MATCH_COLS.score])
+      if (total && clean(table.values[m][MATCH_COLS.score]) !== "") set(m, MATCH_COLS.contributions, total)
+    }
+    set(r, MATCH_COLS.team, "")
+    set(r, MATCH_COLS.score, "")
+    set(r, MATCH_COLS.contributions, "")
+    sheet.appendRow([eventId, name, team, new Date()])
+    dropFromLiveScores(eventId, name)
+    renameHoleRow(eventName, team, mateNames.concat(name), mateNames)
+    editWinner(eventId, mateNames.concat(name), mateNames)
+    return { ok: true }
+  }
+
+  if (record < 0) return { ok: true }
+  const team = clean(records[record][2])
+  const mates = table.values.map((row, i) => i)
+    .filter((i) => i !== r && inEvent(i) && clean(table.values[i][MATCH_COLS.team]) === team)
+  const mateNames = mates.map((i) => clean(table.values[i][MATCH_COLS.player]))
+  set(r, MATCH_COLS.team, team)
+  const score = mates.length ? table.values[mates[0]][MATCH_COLS.score] : ""
+  if (clean(score) !== "") {
+    set(r, MATCH_COLS.score, score)
+    set(r, MATCH_COLS.contributions, 0)
+  }
+  sheet.deleteRow(record + 1)
+  addBackToLiveScores(eventId, mateNames, name)
+  renameHoleRow(eventName, team, mateNames, mateNames.concat(name))
+  editWinner(eventId, mateNames, mateNames.concat(name))
+  return { ok: true }
+}
+
+// The team's total strokes from its score to par, or 0 without pars.
+function teamStrokes(course, toPar) {
+  const pars = getPars(course)
+  if (!pars || clean(toPar) === "" || isNaN(Number(toPar))) return 0
+  return pars.reduce((a, b) => a + b, 0) + Number(toPar)
+}
+
+// Live Scores: the player comes off their team's rows and their
+// contributions go to the teammate.
+function dropFromLiveScores(eventId, name) {
+  const live = liveRows()
+  live.values.forEach((r, i) => {
+    if (i === 0 || clean(r[0]) !== eventId) return
+    const first = sameName(r[7], name)
+    if (!first && !sameName(r[9], name)) return
+    const mate = first ? clean(r[9]) : clean(r[7])
+    const total = (Number(r[8]) || 0) + (Number(r[10]) || 0)
+    live.sheet.getRange(i + 1, 3).setValue(mate)
+    live.sheet.getRange(i + 1, 8, 1, 4).setValues([[mate, total, "", ""]])
+  })
+}
+
+function addBackToLiveScores(eventId, mates, name) {
+  if (mates.length !== 1) return
+  const live = liveRows()
+  live.values.forEach((r, i) => {
+    if (i === 0 || clean(r[0]) !== eventId || !sameName(r[7], mates[0]) || clean(r[9])) return
+    live.sheet.getRange(i + 1, 3).setValue(mates[0] + " / " + name)
+    live.sheet.getRange(i + 1, 10, 1, 2).setValues([[name, 0]])
+  })
+}
+
+// Hole by Hole: the team's name in column C.
+function renameHoleRow(eventName, team, before, after) {
+  const sheet = SpreadsheetApp.getActive().getSheetByName(HOLE_SHEET)
+  if (!sheet || !eventName || !after.length) return
+  const values = sheet.getDataRange().getValues()
+  const wanted = eventName.toLowerCase()
+  const isEvent = (row, i) => i > 0 && clean(row[0]).toLowerCase() === wanted
+  let r = values.findIndex((row, i) => isEvent(row, i) && pairKey(clean(row[2]).split("/")) === pairKey(before))
+  if (r < 0) r = values.findIndex((row, i) => isEvent(row, i) && clean(row[1]) === team)
+  if (r > 0) sheet.getRange(r + 1, 3).setValue(after.join(" / "))
+}
+
+// Events: the Winner, when it's this team.
+function editWinner(eventId, before, after) {
+  const sheet = sheetById(EVENTS_SHEET_ID)
+  if (!sheet || !after.length) return
+  const values = sheet.getDataRange().getValues()
+  const r = values.findIndex((row, i) => i > 0 && clean(row[EVENTS_COLS.event]) === eventId)
+  if (r < 0) return
+  const winner = clean(values[r][EVENTS_COLS.winner])
+  if (!winner) return
+  const key = pairKey(before)
+  let changed = false
+  const teams = winner.split("&").map((t) => {
+    if (pairKey(t.split("/")) !== key) return clean(t)
+    changed = true
+    return after.join(" / ")
+  })
+  if (changed) sheet.getRange(r + 1, EVENTS_COLS.winner + 1).setValue(teams.join(" & "))
 }
 
 // Deletes every practice-round row from Live Scores.
