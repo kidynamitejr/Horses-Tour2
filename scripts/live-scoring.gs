@@ -953,7 +953,9 @@ function activeRoster() {
 }
 
 // Same pairing as the Auto Matchmaking page: seed by the last match's
-// ranking points (or the player's average if they missed it), 1st with
+// ranking points (or the player's average if they missed it) - or, for a
+// Championship event, by the season Ranking Factor (the Horsewide
+// leaderboard) - 1st with
 // last, 2nd with second to last; an odd count brings in a sub at a missing
 // player's spot. Players moved by hand on the page keep the spot they
 // were moved to; everyone else fills in around them by seed.
@@ -964,7 +966,19 @@ function applyPins(ranked, pins) {
   return order
 }
 
+// True when the Events tab's "Event Type" for this event is Championship.
+function isChampionshipEvent(eventId) {
+  const sheet = sheetById(EVENTS_SHEET_ID)
+  if (!sheet) return false
+  const values = sheet.getDataRange().getValues()
+  const typeCol = values[0].map((h) => clean(h).toLowerCase()).indexOf("event type")
+  if (typeCol < 0) return false
+  const row = values.slice(1).find((r) => clean(r[EVENTS_COLS.event]) === eventId)
+  return Boolean(row) && clean(row[typeCol]).toLowerCase() === "championship"
+}
+
 function buildPairings(lastEventId, nextEventId, attendance, matchValues) {
+  const championship = isChampionshipEvent(nextEventId)
   const firstRow = {}
   matchValues.slice(1).forEach((r) => {
     const name = clean(r[MATCH_COLS.player])
@@ -978,7 +992,7 @@ function buildPairings(lastEventId, nextEventId, attendance, matchValues) {
     const last = matchValues.find((r) =>
       clean(r[MATCH_COLS.event]) === lastEventId && clean(r[MATCH_COLS.player]) === name && num(r[MATCH_COLS.score]) != null)
     const average = num(firstRow[name] ? firstRow[name][AVG_COL] : null) || 0
-    const lastPoints = last ? num(last[MRP_COL]) : null
+    const lastPoints = last && !championship ? num(last[MRP_COL]) : null
     return { name: name, seed: lastPoints != null ? lastPoints : average, average: average }
   }).concat(extras.map((x) => ({ name: x.name, seed: x.seed, average: x.seed })))
     .sort((a, b) => b.seed - a.seed || b.average - a.average || a.name.localeCompare(b.name))
