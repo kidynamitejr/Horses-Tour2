@@ -11,7 +11,9 @@ import { headshotUrl, playerImageFallback } from "../utils/headshot"
 // last match (or their average if they missed it), a Playing dropdown for
 // each, and the resulting pairings - 1st with last, 2nd with second to
 // last, and so on. With an odd number playing, a sub fills in for one of
-// the missing players at that player's spot.
+// the missing players at that player's spot. A Championship event (Event
+// Type on the Events tab) seeds everyone by season Ranking Factor - the
+// Horsewide leaderboard - instead of the last match.
 //
 // Any player can be moved by hand - drag them in the Players list (or use
 // the arrows), or swap two players between teams on the Pairings board.
@@ -100,6 +102,7 @@ function AutoMatchmakingPage() {
   const lastEvent = [...dated].reverse()
     .find((x) => finished.has(x.e["Event ID"].trim()) && scoredIds.has(x.e["Event ID"]))?.e || null
   const lastId = lastEvent?.["Event ID"] || ""
+  const isChampionship = (nextEvent?.["Event Type"] || "").trim().toLowerCase() === "championship"
 
   // Load the saved choices for the event (from the sheet, or this browser
   // when live scoring isn't connected).
@@ -150,7 +153,7 @@ function AutoMatchmakingPage() {
     .filter((p) => /^active$/i.test((p.Active || "").trim()) && p.Name && !/\(sub\)/i.test(p.Name))
     .map((p) => {
       const name = p.Name.trim()
-      const lastRow = matchEntry.find(
+      const lastRow = !isChampionship && matchEntry.find(
         (r) => r["Event ID"] === lastId && (r.Player || "").trim() === name && num(r["Team Score"]) != null,
       )
       const lastPoints = lastRow ? num(lastRow["Match Ranking Points"]) : null
@@ -158,7 +161,7 @@ function AutoMatchmakingPage() {
       return {
         name,
         seed: lastPoints ?? average,
-        source: lastPoints != null ? "Last match" : "Average",
+        source: lastPoints != null ? "Last match" : isChampionship ? "Horsewide" : "Average",
         average,
       }
     })
@@ -393,7 +396,9 @@ function AutoMatchmakingPage() {
             {nextEvent && (
               <p>
                 {nextEvent.Date} · {nextEvent.Course}
-                {lastEvent && <> · Seeded from <b>{lastEvent["Event Name"].trim()}</b> (last match)</>}
+                {isChampionship
+                  ? <> · Seeded from the <b>Horsewide leaderboard</b> (season Ranking Factor)</>
+                  : lastEvent && <> · Seeded from <b>{lastEvent["Event Name"].trim()}</b> (last match)</>}
               </p>
             )}
           </div>
