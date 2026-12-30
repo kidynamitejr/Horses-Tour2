@@ -183,7 +183,7 @@ function buildRecap(event, ctx) {
 
   return {
     "Article ID": `${RECAP_PREFIX}${clean(event["Event ID"])}`,
-    Date: clean(event.Date),
+    Date: `${date.getMonth() + 1}/${date.getDate()}`,
     Headline: headline,
     Image: clean(event["Winner Picture"]) || courseImage(course),
     Article: paragraphs.join("\n\n"),

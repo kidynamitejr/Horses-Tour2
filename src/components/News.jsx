@@ -26,6 +26,27 @@ function NewsCard({ article }) {
   )
 }
 
+// When a story was posted. News rows give "M/D" (sometimes with a year);
+// without a year it's the most recent such date that isn't in the future.
+// Recaps are dated by their event.
+function postedDate(article) {
+  if (article.sortDate) return article.sortDate
+  const parts = String(article.Date || "").split("/").map((p) => Number(p.trim()))
+  if (parts.length < 2 || parts.some((n) => !Number.isFinite(n))) return new Date(0)
+  const today = new Date()
+  if (parts.length === 3) return new Date(parts[2] < 100 ? 2000 + parts[2] : parts[2], parts[0] - 1, parts[1])
+  const date = new Date(today.getFullYear(), parts[0] - 1, parts[1])
+  if (date > today) date.setFullYear(date.getFullYear() - 1)
+  return date
+}
+
+// Newest first; on the same day, recaps first, then the higher Article ID.
+function byPosted(a, b) {
+  return postedDate(b) - postedDate(a)
+    || Number(Boolean(b.recap)) - Number(Boolean(a.recap))
+    || Number(b["Article ID"]) - Number(a["Article ID"])
+}
+
 // featuredOnly: the home page shows the latest event recap and the
 // articles marked Featured. The News page shows every recap and article.
 function News({ featuredOnly = false }) {
@@ -65,39 +86,18 @@ function News({ featuredOnly = false }) {
     )
   }
 
-  if (featuredOnly) {
-    const list = [...recaps, ...articles]
-    return (
-      <section className="card">
-        <h2>Latest News</h2>
-        {list.length === 0 && <p>No featured stories right now.</p>}
-        <div className="news-grid">
-          {list.map((article) => <NewsCard key={article["Article ID"]} article={article} />)}
-        </div>
-      </section>
-    )
-  }
+  // Recaps and articles together, in the order they were posted. The
+  // home page shows the newest recap with the Featured articles.
+  const list = [...recaps, ...articles].sort(byPosted)
 
   return (
-    <>
-      {recaps.length > 0 && (
-        <section className="card">
-          <h2>Event Recaps</h2>
-          <p className="news-section-note">Written automatically from the scorecards once every team in an event is in.</p>
-          <div className="news-grid">
-            {recaps.map((article) => <NewsCard key={article["Article ID"]} article={article} />)}
-          </div>
-        </section>
-      )}
-
-      <section className="card">
-        <h2>Latest News</h2>
-        {articles.length === 0 && <p>No stories right now.</p>}
-        <div className="news-grid">
-          {articles.map((article) => <NewsCard key={article["Article ID"]} article={article} />)}
-        </div>
-      </section>
-    </>
+    <section className="card">
+      <h2>Latest News</h2>
+      {list.length === 0 && <p>{featuredOnly ? "No featured stories right now." : "No stories right now."}</p>}
+      <div className="news-grid">
+        {list.map((article) => <NewsCard key={article["Article ID"]} article={article} />)}
+      </div>
+    </section>
   )
 }
 
