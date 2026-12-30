@@ -36,6 +36,7 @@ import {
   UsaFlag,
 } from "../components/Icons"
 import { headshotUrl, cutoutUrl, nextPlayerImage, playerImageFallback } from "../utils/headshot"
+import { SHOW_POWER_POINTS } from "../features"
 
 const TABS = [
   { key: "overview", label: "Overview" },
@@ -144,10 +145,12 @@ function ProfileHero({ profile, season, onTradingCard, heroRef }) {
             <dt>Majors</dt>
             <dd>{profile.career.majors}</dd>
           </div>
-          <div>
-            <dt>Power Points</dt>
-            <dd>{Math.round(profile.career.powerPoints)}</dd>
-          </div>
+          {SHOW_POWER_POINTS && (
+            <div>
+              <dt>Power Points</dt>
+              <dd>{Math.round(profile.career.powerPoints)}</dd>
+            </div>
+          )}
           <div>
             <dt>Tour Rank</dt>
             <dd>{profile.tourRank ? profile.tourRank.position : "-"}</dd>
@@ -375,7 +378,9 @@ function OverviewTab({ profile, season, setTab, fieldSize }) {
           rows={[
             { icon: ChartIcon, value: profile.tourRank ? `${formatRank(profile.tourRank)} of ${fieldSize}` : "-", label: "Tour Rank" },
             { icon: TargetIcon, value: num(profile.averages.rankingFactor), label: "Ranking Factor" },
-            { icon: FlagIcon, value: Math.round(profile.career.powerPoints), label: "Power Points" },
+            SHOW_POWER_POINTS
+              ? { icon: FlagIcon, value: Math.round(profile.career.powerPoints), label: "Power Points" }
+              : { icon: FlagIcon, value: num(profile.career.rankingPoints), label: "Ranking Points" },
           ]}
         />
         <SummaryCard
@@ -572,11 +577,12 @@ function CareerTab({ profile, badges }) {
 /* ------------------------------------------------------------------ */
 
 function ResultsTab({ profile, season, playerIds }) {
-  if (profile.results.length === 0 && profile.awards.length === 0) return <EmptyState name={profile.name} />
+  const showAwards = SHOW_POWER_POINTS
+  if (profile.results.length === 0 && (!showAwards || profile.awards.length === 0)) return <EmptyState name={profile.name} />
 
   const s = profile.seasons[season] || profile.career
   const rows = profile.results.filter((r) => yearOf(r) === Number(season))
-  const awards = (profile.awards || []).filter((a) => yearOf(a) === Number(season))
+  const awards = showAwards ? (profile.awards || []).filter((a) => yearOf(a) === Number(season)) : []
   // Newest first, with any awarded points listed under their event.
   const lines = [
     ...rows.map((r) => ({ ...r, award: false })),
@@ -620,7 +626,7 @@ function ResultsTab({ profile, season, playerIds }) {
             { label: "3rd", value: s.thirds },
             { label: "Top 3", value: s.topThree },
             { label: "Ranking Pts", value: num(s.rankingPoints) },
-            { label: "Power Pts", value: Math.round(s.powerPoints) },
+            ...(SHOW_POWER_POINTS ? [{ label: "Power Pts", value: Math.round(s.powerPoints) }] : []),
           ]}
         />
       </Panel>
@@ -643,7 +649,7 @@ function ResultsTab({ profile, season, playerIds }) {
                   <span className="label-full">Rank Pts</span>
                   <span className="label-short">Pts</span>
                 </th>
-                <th className="hide-on-phone">Power Pts</th>
+                {SHOW_POWER_POINTS && <th className="hide-on-phone">Power Pts</th>}
                 <th className="hide-on-phone">Winnings</th>
               </tr>
             </thead>
@@ -690,7 +696,7 @@ function ResultsTab({ profile, season, playerIds }) {
                   <td>{formatToPar(r.teamScore)}</td>
                   <td>{pct(r.contribution)}</td>
                   <td><b>{num(r.rankingPoints)}</b></td>
-                  <td className="hide-on-phone">{r.powerPoints}</td>
+                  {SHOW_POWER_POINTS && <td className="hide-on-phone">{r.powerPoints}</td>}
                   <td className="hide-on-phone">{r.winnings ? formatCurrency(r.winnings) : "-"}</td>
                 </tr>
               )))}
@@ -818,7 +824,9 @@ function getStatRows(profile, tourAverages) {
       tour: formatCurrency(Math.round(t.winnings || 0)),
       support: ["Wins", c.wins],
     },
-  ].map((row) => ({ ...row, rank: r[row.key] }))
+  ]
+    .filter((row) => SHOW_POWER_POINTS || row.key !== "powerPoints")
+    .map((row) => ({ ...row, rank: r[row.key] }))
 }
 
 const STAT_GROUPS = ["All", "Points", "Teamwork", "Scoring", "Money"]

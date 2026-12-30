@@ -6,6 +6,7 @@ import {
   getMatchEntry,
 } from "../data/googleSheets"
 import { getPlayerSummaries } from "../utils/matchEntry"
+import { SHOW_POWER_POINTS } from "../features"
 
 function Dashboard() {
   const [players, setPlayers] = useState([])
@@ -35,6 +36,7 @@ function Dashboard() {
   return (
     <section className="dashboard-grid">
 
+      {SHOW_POWER_POINTS && (
       <div className="dashboard-card leader">
 
         <h2>Power Points Leader</h2>
@@ -52,6 +54,7 @@ function Dashboard() {
         )}
 
       </div>
+      )}
 
       <div className="dashboard-card players">
 
