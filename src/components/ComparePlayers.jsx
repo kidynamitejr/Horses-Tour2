@@ -7,6 +7,7 @@ import { ordinal } from "../utils/ordinal"
 import CourseCrest from "./CourseCrest"
 import { SwapIcon, UsaFlag, ChevronDownIcon } from "./Icons"
 import { headshotUrl, cutoutUrl, nextPlayerImage, playerImageFallback } from "../utils/headshot"
+import { SHOW_POWER_POINTS } from "../features"
 
 const num = (digits) => (v) => (v === null || v === undefined ? "-" : v.toFixed(digits))
 const pct = (v) => (v === null || v === undefined ? "-" : `${v.toFixed(1)}%`)
@@ -30,7 +31,9 @@ const SECTIONS = [
   {
     title: "Points",
     stats: [
-      { label: "Power Points", get: (p) => p.career.powerPoints, better: "high", format: int },
+      ...(SHOW_POWER_POINTS
+        ? [{ label: "Power Points", get: (p) => p.career.powerPoints, better: "high", format: int }]
+        : []),
       { label: "Best Event Points", get: (p) => p.bestPointsEvent?.rankingPoints ?? null, better: "high", format: num(2) },
     ],
   },

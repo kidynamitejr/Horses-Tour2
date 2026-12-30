@@ -204,11 +204,15 @@ export async function getContributions() {
 
 // Includes power points awarded to players who didn't play (see withAwards).
 export async function getMatchEntry() {
-  const [rows, awards] = await Promise.all([
+  const [rows, awards, events] = await Promise.all([
     readCSV(MATCH_ENTRY_URL),
     getAwards().catch(() => []),
+    getEvents().catch(() => null),
   ])
-  return withAwards(rows, awards)
+  const entry = withAwards(rows, awards)
+  // Lets getPlayerSummaries add up one season at a time.
+  if (events) entry.events = events
+  return entry
 }
 
 // Returns the Team Pairing tab as a raw grid (array of row arrays)

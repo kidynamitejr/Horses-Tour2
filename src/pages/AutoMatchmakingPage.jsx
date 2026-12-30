@@ -103,6 +103,12 @@ function AutoMatchmakingPage() {
     .find((x) => finished.has(x.e["Event ID"].trim()) && scoredIds.has(x.e["Event ID"]))?.e || null
   const lastId = lastEvent?.["Event ID"] || ""
   const isChampionship = (nextEvent?.["Event Type"] || "").trim().toLowerCase() === "championship"
+  // First event of a new season: seeded by last season's final Horsewide standings.
+  const lastYear = lastEvent ? parseEventDate(lastEvent.Date)?.getFullYear() : null
+  const nextYear = nextEvent ? parseEventDate(nextEvent.Date)?.getFullYear() : null
+  const isNewSeason = Boolean(lastYear && nextYear) && lastYear !== nextYear
+  const seedSeason = isNewSeason ? lastYear : nextYear || lastYear || undefined
+  const byHorsewide = isChampionship || isNewSeason
 
   // Load the saved choices for the event (from the sheet, or this browser
   // when live scoring isn't connected).
@@ -137,7 +143,7 @@ function AutoMatchmakingPage() {
   const extras = loaded ? attendance.extras || [] : []
   const pins = (loaded && attendance.pins) || {}
 
-  const summaries = getPlayerSummaries(matchEntry)
+  const summaries = matchEntry.length ? getPlayerSummaries(matchEntry, seedSeason) : {}
 
   const playerIds = {}
   players.forEach((p) => { playerIds[(p.Name || "").trim()] = p["Player ID"] })
@@ -153,7 +159,7 @@ function AutoMatchmakingPage() {
     .filter((p) => /^active$/i.test((p.Active || "").trim()) && p.Name && !/\(sub\)/i.test(p.Name))
     .map((p) => {
       const name = p.Name.trim()
-      const lastRow = !isChampionship && matchEntry.find(
+      const lastRow = !byHorsewide && matchEntry.find(
         (r) => r["Event ID"] === lastId && (r.Player || "").trim() === name && num(r["Team Score"]) != null,
       )
       const lastPoints = lastRow ? num(lastRow["Match Ranking Points"]) : null
@@ -161,7 +167,7 @@ function AutoMatchmakingPage() {
       return {
         name,
         seed: lastPoints ?? average,
-        source: lastPoints != null ? "Last match" : isChampionship ? "Horsewide" : "Average",
+        source: lastPoints != null ? "Last match" : byHorsewide ? `${seedSeason} Horsewide` : "Average",
         average,
       }
     })
@@ -396,8 +402,8 @@ function AutoMatchmakingPage() {
             {nextEvent && (
               <p>
                 {nextEvent.Date} · {nextEvent.Course}
-                {isChampionship
-                  ? <> · Seeded from the <b>Horsewide leaderboard</b> (season Ranking Factor)</>
+                {byHorsewide
+                  ? <> · Seeded from the <b>{isNewSeason ? `final ${seedSeason} ` : ""}Horsewide leaderboard</b> ({seedSeason} Ranking Factor)</>
                   : lastEvent && <> · Seeded from <b>{lastEvent["Event Name"].trim()}</b> (last match)</>}
               </p>
             )}

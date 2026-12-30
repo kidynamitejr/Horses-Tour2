@@ -7,6 +7,7 @@ import LastMatchFeature from "../components/LastMatchFeature"
 import News from "../components/News"
 import HottestPlayer from "../components/HottestPlayer"
 import { getEvents } from "../data/googleSheets"
+import { eventsInSeason, scheduleSeason } from "../utils/season"
 import { PHOTOS, COURSES, LOGO } from "../siteConfig"
 import {
   CalendarIcon,
@@ -14,6 +15,7 @@ import {
   UsersIcon,
   ArrowRightIcon,
 } from "../components/Icons"
+import { SHOW_POWER_POINTS } from "../features"
 
 function SectionHeading({ eyebrow, title, children, link }) {
   return (
@@ -40,7 +42,8 @@ function HomeHero() {
     getEvents().then(setEvents)
   }, [])
 
-  const scheduled = events.filter((e) => e["Event Name"])
+  const season = scheduleSeason(events)
+  const scheduled = eventsInSeason(events, season)
   const played = scheduled.filter((e) => (e.Status || "").trim().toLowerCase() === "played")
 
   const loaded = scheduled.length > 0
@@ -62,7 +65,7 @@ function HomeHero() {
       <img className="home-hero-logo" src={LOGO} alt="" aria-hidden="true" />
 
       <div className="container home-hero-content">
-        <span className="eyebrow eyebrow-light">Horses Tour · 2026 Season</span>
+        <span className="eyebrow eyebrow-light">Horses Tour · {season} Season</span>
 
         <h1>Where Every Shot Counts</h1>
 
@@ -182,7 +185,7 @@ function Home() {
 
       <section className="band band-muted">
         <div className="container">
-          <SectionHeading eyebrow="Season at a Glance" title="2026 by the Numbers" />
+          <SectionHeading eyebrow="Season at a Glance" title="By the Numbers" />
 
           <Dashboard />
         </div>
@@ -197,9 +200,9 @@ function Home() {
             to="/leaderboard"
             cta="View Leaderboard"
           >
-            Every event moves the standings. Follow ranking points, power
-            points and the championship race as it unfolds, updated straight
-            from the scorecard after every round.
+            {SHOW_POWER_POINTS
+              ? "Every event moves the standings. Follow ranking points, power points and the championship race as it unfolds, updated straight from the scorecard after every round."
+              : "Every event moves the standings. Follow ranking points and the championship race as it unfolds, updated straight from the scorecard after every round."}
           </FeatureSplit>
 
           <FeatureSplit

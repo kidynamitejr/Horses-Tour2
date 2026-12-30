@@ -8,6 +8,7 @@ import { PRACTICE_ID, clearPractice, flushQueue, liveScoringReady, submitAll } f
 import {
   compareTiebreak,
   formatToPar,
+  isChampionshipEvent,
   isSubmitted,
   isToday,
   parseEventDate,
@@ -68,6 +69,7 @@ function LiveScoringPage() {
   }
 
 
+  const altShot = isChampionshipEvent(event)
   const rows = teams
     .map((team) => {
       const card = teamCard(live, team)
@@ -82,13 +84,13 @@ function LiveScoringPage() {
       if (!a.thru !== !b.thru) return a.thru ? -1 : 1
       const ap = a.toPar ?? a.total
       const bp = b.toPar ?? b.total
-      return ap - bp || b.thru - a.thru || compareTiebreak(a.card, b.card)
+      return ap - bp || b.thru - a.thru || compareTiebreak(a.card, b.card, altShot)
     })
 
   // Positions with ties ("T2"). Finished cards level on score are split by
-  // the front nine tiebreak.
+  // the tiebreak (front nine first, or the back nine in a Championship).
   const scoreOf = (r) => (r.thru ? r.toPar ?? r.total : null)
-  const level = (a, b) => scoreOf(a) === scoreOf(b) && compareTiebreak(a.card, b.card) === 0
+  const level = (a, b) => scoreOf(a) === scoreOf(b) && compareTiebreak(a.card, b.card, altShot) === 0
   rows.forEach((r) => {
     if (scoreOf(r) == null) {
       r.pos = "-"
@@ -211,8 +213,9 @@ function LiveScoringPage() {
             <h3>Pick your team</h3>
           </div>
           <p className="live-keep-note">
-            One shared card per team - either player can enter scores and contributions for both of you,
-            so the passenger can keep score while the other drives.
+            {altShot
+              ? "One shared card per team - either player can enter scores for both of you. This is an alt shot event, so contributions don't count and points split 50-50."
+              : "One shared card per team - either player can enter scores and contributions for both of you, so the passenger can keep score while the other drives."}
           </p>
           <div className="live-keep-grid">
             {teams.map((team) => {
@@ -281,7 +284,7 @@ function LiveScoringPage() {
         </section>
       )}
 
-      {teams.length > 0 && (
+      {teams.length > 0 && !altShot && (
         <section className="live-board">
           <div className="live-board-head">
             <h3>Contribution Split</h3>

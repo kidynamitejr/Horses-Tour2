@@ -14,7 +14,7 @@ import {
   takeRejection,
   writeDraft,
 } from "../data/liveScoring"
-import { formatToPar, isSubmitted, parseEventDate, summarizeCard, teamCard, useLiveEvent } from "../utils/liveEvent"
+import { formatToPar, isChampionshipEvent, isSubmitted, parseEventDate, summarizeCard, teamCard, useLiveEvent } from "../utils/liveEvent"
 
 const RETRY_MS = 15000
 
@@ -43,7 +43,7 @@ function Stepper({ value, onChange, step = 1, min = 0, max = 15, size = "lg", la
 
 // The entry panel for one hole. It's re-mounted (via key) whenever the
 // selected hole changes, so its draft starts from that hole's saved score.
-function HoleEditor({ eventId, team, hole, par, players, playerIds, saved, onSave, onClear }) {
+function HoleEditor({ eventId, team, hole, par, players, playerIds, saved, onSave, onClear, altShot }) {
   // Unsaved +/- changes are kept on the phone, so backing out of the page
   // and coming back picks up where you left off.
   const [draft] = useState(() => readDraft(eventId, team, hole))
@@ -86,7 +86,9 @@ function HoleEditor({ eventId, team, hole, par, players, playerIds, saved, onSav
         <span className="lsc-editor-result">{resultName(strokes, par)}</span>
       </div>
 
-      <div className="lsc-editor-contrib">
+      {altShot ? (
+        <p className="lsc-editor-contrib">Alt shot - contributions don't count, points split 50-50.</p>
+      ) : <div className="lsc-editor-contrib">
         <span className="lsc-editor-label">Shot contributions</span>
         <p>How many of the team's shots on this hole came from each player.</p>
         {players.map((name, i) => (
@@ -104,7 +106,7 @@ function HoleEditor({ eventId, team, hole, par, players, playerIds, saved, onSav
             />
           </div>
         ))}
-      </div>
+      </div>}
 
       {unsaved && <p className="lsc-unsaved">Not saved yet - tap Save to send this hole.</p>}
 
@@ -279,8 +281,8 @@ function LiveScorecardPage() {
         pars={pars}
         strokes={card.strokes}
         players={team.players}
-        contributions={card.contributions}
-        contributionTotals={card.contributionTotals}
+        contributions={isChampionshipEvent(event) ? null : card.contributions}
+        contributionTotals={isChampionshipEvent(event) ? null : card.contributionTotals}
         selected={editable ? hole : null}
         onSelect={editable ? setSelected : null}
       />
@@ -304,6 +306,7 @@ function LiveScorecardPage() {
         saved={{ strokes: card.strokes[hole], contributions: card.contributions?.[hole] }}
         onSave={save}
         onClear={clear}
+        altShot={isChampionshipEvent(event)}
       />}
 
       {editable && practice && (

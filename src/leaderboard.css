@@ -656,3 +656,8 @@ html[data-theme="dark"] .lb2-move.is-down {
     font-size: 12px;
   }
 }
+
+/* Season switch (shown once more than one season has results) */
+.lb2-seasons {
+  margin-right: 8px;
+}
