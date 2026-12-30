@@ -12,6 +12,7 @@ import { PHOTOS, COURSES, LOGO } from "../siteConfig"
 import {
   CalendarIcon,
   FlagIcon,
+  TrophyIcon,
   UsersIcon,
   ArrowRightIcon,
 } from "../components/Icons"
@@ -44,14 +45,17 @@ function HomeHero() {
 
   const season = scheduleSeason(events)
   const scheduled = eventsInSeason(events, season)
-  const played = scheduled.filter((e) => (e.Status || "").trim().toLowerCase() === "played")
+  const isPlayed = (e) => (e.Status || "").trim().toLowerCase() === "played"
+  const played = scheduled.filter(isPlayed)
+  const playedAllTime = events.filter(isPlayed)
 
   const loaded = scheduled.length > 0
   const show = (value) => (loaded ? value : "–")
 
   const stats = [
     { icon: CalendarIcon, value: show(scheduled.length), label: "Season Events" },
-    { icon: FlagIcon, value: show(played.length), label: "Events Played" },
+    { icon: FlagIcon, value: show(played.length), label: "Events Played This Season" },
+    { icon: TrophyIcon, value: show(playedAllTime.length), label: "Events Played All Time" },
     { icon: UsersIcon, value: "2-Player", label: "Scramble Format" },
   ]
 
