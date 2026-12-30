@@ -142,10 +142,32 @@ function FeatureSplit({ image, eyebrow, title, children, to, cta, reverse }) {
   )
 }
 
+function WrappedPromo() {
+  return (
+    <section className="band">
+      <div className="container">
+        <Link to="/wrapped" className="wrapped-promo">
+          <div>
+            <span className="eyebrow">New · Horsewide Wrapped</span>
+            <h2>Your 2026 season, wrapped.</h2>
+            <p>
+              The Horsewide No. 1, the podium, every event winner and the
+              standouts who owned their own category. Plus find your own year.
+            </p>
+          </div>
+          <span className="wrapped-promo-cta">Open Wrapped →</span>
+        </Link>
+      </div>
+    </section>
+  )
+}
+
 function Home() {
   return (
     <>
       <HomeHero />
+
+      <WrappedPromo />
 
       <CourseStrip />
 

@@ -43,6 +43,7 @@ import NextEventPage from "./pages/NextEventPage"
 import LiveScoringPage from "./pages/LiveScoringPage"
 import LiveScorecardPage from "./pages/LiveScorecardPage"
 import AdminPage from "./pages/AdminPage"
+import WrappedPage from "./pages/WrappedPage"
 
 function getPageHero(pathname) {
   if (PAGE_HEROES[pathname]) return PAGE_HEROES[pathname]
@@ -108,6 +109,10 @@ function Layout() {
           <Route path="/live/:eventId/:team" element={<LiveScorecardPage />} />
 
           <Route path="/admin" element={<AdminPage />} />
+
+          <Route path="/wrapped" element={<WrappedPage />} />
+
+          <Route path="/wrapped/:season" element={<WrappedPage />} />
 
           <Route path="/auto-matchmaking" element={<Navigate to="/admin" replace />} />
 
