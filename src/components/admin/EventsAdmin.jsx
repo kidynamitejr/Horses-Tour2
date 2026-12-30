@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { getAllPars, saveAdminRow, savePars } from "../../data/liveScoring"
-import { IMPORT_SEASON, SEASON_EVENTS, SEASON_PARS } from "./seasonImport"
+import { IMPORT_SEASON, SEASON_EVENTS, SEASON_PARS, SEASON_TROPHY_COST } from "./seasonImport"
 import { AdminField, AdminImageField } from "./AdminFields"
 import { rowFields, sheetDate, useAdminRows } from "./useAdminRows"
 
@@ -104,6 +104,27 @@ function EventsAdmin() {
     ? `Add ${IMPORT_SEASON} schedule (${SEASON_EVENTS.length} events + course pars)`
     : `Add pars for ${missingPars.length} new ${IMPORT_SEASON} course${missingPars.length === 1 ? "" : "s"}`
 
+  const money = (v) => String(v || "").replace(/[^0-9.]/g, "")
+  const trophyUpdates = rows
+    .filter((r) => sheetDate(r.fields.Date)?.getFullYear() === IMPORT_SEASON && !r.formulas.includes("Trophy Cost"))
+    .map((r) => ({ key: r.fields["Event ID"], cost: SEASON_TROPHY_COST[(r.fields["Event Type"] || "").trim()], now: r.fields["Trophy Cost"] }))
+    .filter((u) => u.cost && money(u.cost) !== money(u.now))
+
+  async function applyTrophyCosts() {
+    if (!window.confirm(`Set the trophy cost on ${trophyUpdates.length} ${IMPORT_SEASON} event${trophyUpdates.length === 1 ? "" : "s"}?`)) return
+    try {
+      for (let i = 0; i < trophyUpdates.length; i++) {
+        setImporting(`Updating ${i + 1} of ${trophyUpdates.length}...`)
+        await saveAdminRow("events", trophyUpdates[i].key, { "Trophy Cost": trophyUpdates[i].cost })
+      }
+      setImporting("Trophy costs saved.")
+    } catch (err) {
+      setImporting(err.message || "Couldn't save the trophy costs - reload and try again.")
+    } finally {
+      reload()
+    }
+  }
+
   async function importSeason() {
     if (!window.confirm(`${importLabel}?`)) return
     const steps = [
@@ -172,6 +193,11 @@ function EventsAdmin() {
         {loaded && (!hasImportSeason || missingPars.length > 0) && (
           <button type="button" className="adx-save" onClick={importSeason} disabled={Boolean(importing) && importing.startsWith("Adding")}>
             {importLabel}
+          </button>
+        )}
+        {loaded && hasImportSeason && trophyUpdates.length > 0 && (
+          <button type="button" className="adx-save" onClick={applyTrophyCosts} disabled={Boolean(importing) && /^(Adding|Updating)/.test(importing)}>
+            Set {IMPORT_SEASON} trophy costs ({trophyUpdates.length} events)
           </button>
         )}
         {importing && <p className="adx-muted">{importing}</p>}

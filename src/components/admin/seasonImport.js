@@ -37,3 +37,7 @@ export const SEASON_PARS = {
   "Bayou Oaks South": [4, 3, 5, 4, 4, 4, 3, 4, 5, 4, 5, 4, 4, 3, 4, 4, 3, 5],
   "Tamahka Trails": [5, 3, 4, 5, 4, 3, 4, 3, 4, 5, 4, 4, 3, 5, 3, 4, 4, 4],
 }
+
+// Trophy cost by event type. The button in Admin > Events offers to fill
+// these in on any 2027 event whose Trophy Cost doesn't match yet.
+export const SEASON_TROPHY_COST = { Regular: "$50", Major: "$70", Championship: "$70" }
