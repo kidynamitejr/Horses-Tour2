@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { getPlayers, getMatchEntry, getEvents } from "../data/googleSheets"
 import { getPlayerSummaries } from "../utils/matchEntry"
+import { playedSeasons, scheduleSeason, seasonByEventId, statsSeason } from "../utils/season"
 import { buildPlayerProfiles } from "../utils/playerProfile"
 import { ordinal } from "../utils/ordinal"
 import { UsaFlag, ChevronDownIcon } from "./Icons"
@@ -113,11 +114,11 @@ function Leaderboard() {
 
   const [players, setPlayers] = useState([])
   const [playerIds, setPlayerIds] = useState({})
-  const [summaries, setSummaries] = useState({})
   const [matchEntry, setMatchEntry] = useState([])
   const [profiles, setProfiles] = useState({})
   const [board, setBoard] = useState("horsewide")
   const [expanded, setExpanded] = useState(null)
+  const [pickedSeason, setPickedSeason] = useState(null)
 
   useEffect(() => {
 
@@ -132,7 +133,6 @@ function Leaderboard() {
       setPlayerIds(idsByName)
       setPlayers(playerRows)
       setMatchEntry(entries)
-      setSummaries(getPlayerSummaries(entries))
       setProfiles(buildPlayerProfiles({ players: playerRows, matchEntry: entries, events, holeRows: [] }).profiles)
 
     })
@@ -146,6 +146,14 @@ function Leaderboard() {
   // shouldn't earn a season ranking of their own, so they're excluded.
   const activeNames = new Set(players.map((player) => player.Name))
 
+  // One season at a time: the latest played season, with buttons for
+  // earlier ones.
+  const events = matchEntry.events || []
+  const seasons = playedSeasons(matchEntry, events)
+  const season = pickedSeason ?? statsSeason(matchEntry, events)
+  const seasonOf = seasonByEventId(events)
+  const summaries = matchEntry.length ? getPlayerSummaries(matchEntry, season) : {}
+
   const rankablePlayers = Object.entries(summaries)
     .filter(([name]) => activeNames.has(name))
     .filter(([name]) => !/\(sub\)/i.test(name))
@@ -154,7 +162,7 @@ function Leaderboard() {
   // Movement compares each player's current Ranking Factor rank against
   // where they ranked before the most recently played event. Only players
   // who actually played in that event get a movement value.
-  const playedRows = matchEntry.filter((row) => row.Player && row.Contributions)
+  const playedRows = matchEntry.filter((row) => row.Player && row.Contributions && seasonOf[String(row["Event ID"]).trim()] === season)
 
   const playedEventIds = [...new Set(playedRows.map((row) => Number(row["Event ID"])))]
     .sort((a, b) => a - b)
@@ -199,10 +207,30 @@ function Leaderboard() {
 
       <div className="lb2-head">
         <div>
-          <span className="lb2-eyebrow">2026 Season · After {playedEventIds.length} event{playedEventIds.length === 1 ? "" : "s"}</span>
+          <span className="lb2-eyebrow">{season} Season · {season < scheduleSeason(events) ? "Final standings after" : "After"} {playedEventIds.length} event{playedEventIds.length === 1 ? "" : "s"}</span>
           <h2>{config.title}</h2>
           <p>{config.blurb}</p>
         </div>
+
+        {seasons.length > 1 && (
+          <div className="lb2-tabs lb2-seasons" role="tablist" aria-label="Season">
+            {seasons.map((year) => (
+              <button
+                key={year}
+                type="button"
+                role="tab"
+                aria-selected={season === year}
+                className={season === year ? "active" : ""}
+                onClick={() => {
+                  setPickedSeason(year)
+                  setExpanded(null)
+                }}
+              >
+                {year}
+              </button>
+            ))}
+          </div>
+        )}
 
         {Object.keys(BOARDS).length > 1 && (
         <div className="lb2-tabs" role="tablist" aria-label="Standings">

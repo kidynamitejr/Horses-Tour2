@@ -953,9 +953,12 @@ function activeRoster() {
 }
 
 // Same pairing as the Auto Matchmaking page: seed by the last match's
-// ranking points (or the player's average if they missed it) - or, for a
-// Championship event, by the season Ranking Factor (the Horsewide
-// leaderboard) - 1st with
+// ranking points (or the player's season average if they missed it) - or,
+// for a Championship event, by the season Ranking Factor (the Horsewide
+// leaderboard). The first event of a new season is seeded by the final
+// Horsewide standings of the season before. Seasons are calendar years of
+// the Events tab dates, and averages only count that season's events.
+// 1st with
 // last, 2nd with second to last; an odd count brings in a sub at a missing
 // player's spot. Players moved by hand on the page keep the spot they
 // were moved to; everyone else fills in around them by seed.
@@ -977,13 +980,32 @@ function isChampionshipEvent(eventId) {
   return Boolean(row) && clean(row[typeCol]).toLowerCase() === "championship"
 }
 
-function buildPairings(lastEventId, nextEventId, attendance, matchValues) {
-  const championship = isChampionshipEvent(nextEventId)
-  const firstRow = {}
+// Each player's average Match Ranking Points over one season's played events.
+function seasonAverages(year, matchValues) {
+  const yearOf = {}
+  eventRows().forEach((e) => { yearOf[e.id] = e.date.getFullYear() })
+  const totals = {}
   matchValues.slice(1).forEach((r) => {
     const name = clean(r[MATCH_COLS.player])
-    if (name && !firstRow[name]) firstRow[name] = r
+    const points = r[MRP_COL]
+    if (!name || yearOf[clean(r[MATCH_COLS.event])] !== year) return
+    if (clean(r[MATCH_COLS.contributions]) === "" || points === "" || isNaN(Number(points))) return
+    if (!totals[name]) totals[name] = { sum: 0, count: 0 }
+    totals[name].sum += Number(points)
+    totals[name].count += 1
   })
+  const averages = {}
+  Object.keys(totals).forEach((name) => { averages[name] = totals[name].sum / totals[name].count })
+  return averages
+}
+
+function buildPairings(lastEventId, nextEventId, attendance, matchValues) {
+  const championship = isChampionshipEvent(nextEventId)
+  const lastDate = eventDate(lastEventId)
+  const nextDate = eventDate(nextEventId)
+  const newSeason = Boolean(lastDate && nextDate) && lastDate.getFullYear() !== nextDate.getFullYear()
+  const seasonYear = (newSeason ? lastDate : nextDate || lastDate || new Date()).getFullYear()
+  const averages = seasonAverages(seasonYear, matchValues)
   const num = (v) => (v === "" || v == null || isNaN(Number(v)) ? null : Number(v))
 
   const roster = activeRoster()
@@ -991,8 +1013,8 @@ function buildPairings(lastEventId, nextEventId, attendance, matchValues) {
   const seeded = roster.map((name) => {
     const last = matchValues.find((r) =>
       clean(r[MATCH_COLS.event]) === lastEventId && clean(r[MATCH_COLS.player]) === name && num(r[MATCH_COLS.score]) != null)
-    const average = num(firstRow[name] ? firstRow[name][AVG_COL] : null) || 0
-    const lastPoints = last && !championship ? num(last[MRP_COL]) : null
+    const average = averages[name] || 0
+    const lastPoints = last && !championship && !newSeason ? num(last[MRP_COL]) : null
     return { name: name, seed: lastPoints != null ? lastPoints : average, average: average }
   }).concat(extras.map((x) => ({ name: x.name, seed: x.seed, average: x.seed })))
     .sort((a, b) => b.seed - a.seed || b.average - a.average || a.name.localeCompare(b.name))
