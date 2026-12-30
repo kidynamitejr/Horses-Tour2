@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import confetti from "canvas-confetti"
 
@@ -9,6 +9,14 @@ import { LOGO } from "../siteConfig"
 import "../wrapped.css"
 
 const DEFAULT_SEASON = 2026
+
+// Background music: "Victory Lap", an original track made for the site
+// (scripts/make-wrapped-song.py), so it's free to use. Browsers only allow
+// sound after a tap, so it starts right away when Wrapped is opened from
+// the home page, otherwise on the first tap. The speaker button mutes it,
+// and the choice is remembered.
+const SONG = `${import.meta.env.BASE_URL}audio/victory-lap.mp3`
+const MUTE_KEY = "wrappedMuted"
 
 function Cutout({ id, name, className = "" }) {
   const [src, setSrc] = useState(cutoutUrl(id))
@@ -376,6 +384,53 @@ function WrappedPage() {
   const [data, setData] = useState(undefined)
   const [index, setIndex] = useState(0)
   const [picked, setPicked] = useState("")
+  const audio = useRef(null)
+  const [muted, setMuted] = useState(() => {
+    try { return localStorage.getItem(MUTE_KEY) === "1" } catch { return false }
+  })
+  const [playing, setPlaying] = useState(false)
+
+  const startMusic = useCallback(() => {
+    const el = audio.current
+    if (!el || muted || !el.paused) return
+    el.volume = 0.45
+    el.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+  }, [muted])
+
+  // Start now if the browser allows it, otherwise on the first tap or key.
+  useEffect(() => {
+    startMusic()
+    const kick = (e) => {
+      if (e.target.closest?.(".wr-sound")) return
+      startMusic()
+    }
+    window.addEventListener("pointerdown", kick)
+    window.addEventListener("keydown", kick)
+    return () => {
+      window.removeEventListener("pointerdown", kick)
+      window.removeEventListener("keydown", kick)
+    }
+  }, [startMusic, data])
+
+  useEffect(() => {
+    const el = audio.current
+    return () => { if (el) el.pause() }
+  }, [])
+
+  const toggleMusic = (e) => {
+    e.stopPropagation()
+    const el = audio.current
+    const next = !(muted || !playing)
+    if (next) {
+      el?.pause()
+      setPlaying(false)
+    } else if (el) {
+      el.volume = 0.45
+      el.play().then(() => setPlaying(true)).catch(() => {})
+    }
+    setMuted(next)
+    try { localStorage.setItem(MUTE_KEY, next ? "1" : "0") } catch { /* private mode */ }
+  }
 
   useEffect(() => {
     Promise.all([getPlayers(), getMatchEntry(), getEvents(), getHoleByHole().catch(() => [])])
@@ -458,6 +513,16 @@ function WrappedPage() {
       </div>
 
       <button type="button" className="wr-close" onClick={close} aria-label="Close Wrapped">✕</button>
+      <button
+        type="button"
+        className="wr-sound"
+        onClick={toggleMusic}
+        aria-label={playing ? "Mute music" : "Play music"}
+        title={playing ? "Mute music" : "Play music"}
+      >
+        {playing ? "🔊" : "🔇"}
+      </button>
+      <audio ref={audio} src={SONG} loop preload="auto" />
 
       <div className="wr-stage" onClick={isLast ? undefined : onTap}>
         <div className="wr-slide" key={slide.k}>
