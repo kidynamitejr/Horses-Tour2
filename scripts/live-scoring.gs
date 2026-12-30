@@ -514,13 +514,24 @@ function holeScores(holeTable, eventName, players, team) {
 // full back nine, so that part goes by its closing holes.) Lower wins each
 // step; teams level on all of them stay tied. Same rule as the website's
 // live board (src/utils/liveEvent.js).
+//
+// Championship events (alt shot, since the 2026 Island Championship) go by
+// the back nine (holes 10-18) first, then the last 6, last 3 and the 18th.
 const TIEBREAK_HOLES = [[0, 1, 2, 3, 4, 5, 6, 7, 8], [12, 13, 14, 15, 16, 17], [15, 16, 17], [17]]
+const CHAMPIONSHIP_TIEBREAK_HOLES = [[9, 10, 11, 12, 13, 14, 15, 16, 17], [12, 13, 14, 15, 16, 17], [15, 16, 17], [17]]
+
+// The tiebreak order for an event.
+function tiebreakOrder(eventId) {
+  return isChampionshipEvent(eventId) ? CHAMPIONSHIP_TIEBREAK_HOLES : TIEBREAK_HOLES
+}
 
 // Negative when scores a beat b (scores to par, or strokes, per hole).
-function compareTiebreak(a, b) {
+// `order` is TIEBREAK_HOLES (the default) or CHAMPIONSHIP_TIEBREAK_HOLES.
+function compareTiebreak(a, b, order) {
   if (!a || !b) return 0
-  for (let i = 0; i < TIEBREAK_HOLES.length; i++) {
-    const sum = (scores) => TIEBREAK_HOLES[i].reduce((t, h) => t + scores[h], 0)
+  const steps = order || TIEBREAK_HOLES
+  for (let i = 0; i < steps.length; i++) {
+    const sum = (scores) => steps[i].reduce((t, h) => t + scores[h], 0)
     const diff = sum(a) - sum(b)
     if (diff) return diff
   }
@@ -551,7 +562,7 @@ function eventTeams(matchTable, matchEventId, newScores) {
 // that team; a plain value is kept up to date. With `strict`, a formula
 // that works out to the wrong place is replaced too (the sheet's formula
 // expects two rows per team, so a player marked as a no-show throws it off).
-function placementChanges(matchTable, teams, holesOf, strict) {
+function placementChanges(matchTable, teams, holesOf, strict, order) {
   const col = matchTable.values[0].map((h) => clean(h).toLowerCase()).indexOf("placement")
   if (col < 0) return []
   const letters = Object.keys(teams)
@@ -560,7 +571,7 @@ function placementChanges(matchTable, teams, holesOf, strict) {
     const score = teams[t].score
     const plain = 1 + letters.filter((o) => teams[o].score < score).length
     const place = 1 + letters.filter((o) => teams[o].score < score
-      || (teams[o].score === score && compareTiebreak(holesOf(o), holesOf(t)) < 0)).length
+      || (teams[o].score === score && compareTiebreak(holesOf(o), holesOf(t), order) < 0)).length
     teams[t].rows.forEach((r) => {
       const isFormula = Boolean(matchTable.formulas[r] && matchTable.formulas[r][col])
       if (isFormula && !strict ? place === plain : Number(matchTable.values[r][col]) === place) return
@@ -597,17 +608,74 @@ function applyTiebreaksToPastEvents() {
   Logger.log(changes.length ? changes.map((ch) => ch.label).join("\n") : "No ties to change.")
 }
 
+// Run once from the Apps Script editor to score every played Championship
+// event as alt shot: each player on a team gets an even share of the
+// contributions (so 50% of the team's points), and ties are broken on the
+// back nine. Fixes the 2026 Island Championship; new Championship cards
+// get this when they're submitted. The log lists every change.
+function applyAltShotToChampionships() {
+  const matchSheet = sheetById(MATCH_SHEET_ID)
+  const eventsTable = readTable(sheetById(EVENTS_SHEET_ID))
+  const nameCol = eventsTable.values[0].map((h) => clean(h).toLowerCase()).indexOf("event name")
+  let matchTable = readTable(matchSheet)
+  const log = []
+  const played = eventsTable.values.slice(1).filter((row) =>
+    clean(row[EVENTS_COLS.event]) && clean(row[EVENTS_COLS.winner]) && isChampionshipEvent(clean(row[EVENTS_COLS.event])))
+  played.forEach((row) => {
+    const eventId = clean(row[EVENTS_COLS.event])
+    const teams = eventTeams(matchTable, eventId)
+    Object.keys(teams).forEach((t) => {
+      if (teams[t].score == null) return
+      const share = teams[t].rows.length === 1 ? ALT_SHOT_CONTRIBUTIONS * 2 : ALT_SHOT_CONTRIBUTIONS
+      teams[t].rows.forEach((r) => {
+        const col = MATCH_COLS.contributions
+        if (matchTable.formulas[r] && matchTable.formulas[r][col]) return
+        if (Number(matchTable.values[r][col]) === share && clean(matchTable.values[r][col]) !== "") return
+        matchSheet.getRange(r + 1, col + 1).setValue(share)
+        log.push(clean(matchTable.values[r][MATCH_COLS.player]) + " (event " + eventId + ", team " + t + ") Contributions (E) = " + share)
+      })
+    })
+  })
+  SpreadsheetApp.flush()
+  matchTable = readTable(matchSheet)
+  const holeTable = readTable(SpreadsheetApp.getActive().getSheetByName(HOLE_SHEET))
+  let changes = []
+  played.forEach((row) => {
+    const eventId = clean(row[EVENTS_COLS.event])
+    if (nameCol < 0) return
+    const teams = eventTeams(matchTable, eventId)
+    const holesOf = (team) => holeScores(holeTable, clean(row[nameCol]), teams[team].players, team)
+    const result = winnerChange(eventsTable, matchTable, eventId, {}, holesOf)
+    if (!result.changes) return
+    const scores = Object.keys(teams).map((t) => teams[t].score)
+    const tiedForFirst = scores.filter((v) => v === Math.min.apply(null, scores)).length > 1
+    changes = changes.concat(result.changes.filter((ch) => ch.table === matchTable || tiedForFirst))
+  })
+  changes = changes.filter((ch) => String(ch.table.values[ch.row][ch.col]) !== String(ch.value))
+  changes.forEach((ch) => ch.table.sheet.getRange(ch.row + 1, ch.col + 1).setValue(ch.value))
+  const all = log.concat(changes.map((ch) => ch.label))
+  Logger.log(all.length ? all.join("\n") : "Championships already scored as alt shot.")
+}
+
 // Match Entry: each player's row for the event gets D (Team Score) and E
 // (Contributions). A player marked as a no-show is skipped, and someone
 // playing alone gets every contribution (the team's strokes when none
 // were entered), so they count as 100%.
-function matchEntryChanges(matchTable, matchEventId, plan, missing) {
+//
+// Championship events are alt shot: teammates hit every other shot, so
+// whatever was entered, each player is written ALT_SHOT_CONTRIBUTIONS (9,
+// half of 18 holes) and the points split 50-50.
+const ALT_SHOT_CONTRIBUTIONS = 9
+
+function matchEntryChanges(matchTable, matchEventId, plan, missing, championship) {
   const changes = []
   const out = noShowNames(matchEventId)
   const playing = plan.players
-    .map((name, i) => ({ name: name, contributions: Number(plan.contributions[i]) || 0 }))
+    .map((name, i) => ({ name: name, contributions: championship ? ALT_SHOT_CONTRIBUTIONS : Number(plan.contributions[i]) || 0 }))
     .filter((p) => !out[p.name.toLowerCase()])
-  if (playing.length === 1) {
+  if (playing.length === 1 && championship) {
+    playing[0].contributions = ALT_SHOT_CONTRIBUTIONS * 2
+  } else if (playing.length === 1) {
     const pooled = plan.contributions.reduce((t, v) => t + (Number(v) || 0), 0)
     playing[0].contributions = pooled || plan.strokes || 0
   }
@@ -638,9 +706,10 @@ function winnerChange(eventsTable, matchTable, matchEventId, newScores, holesOf)
   if (waiting.length) return { pending: "waiting on team " + waiting.join(", ") }
 
   const best = Math.min.apply(null, letters.map((t) => teams[t].score))
+  const order = tiebreakOrder(matchEventId)
   const leaders = letters.filter((t) => teams[t].score === best)
-    .sort((a, b) => compareTiebreak(holesOf(a), holesOf(b)))
-  const winner = leaders.filter((t) => compareTiebreak(holesOf(t), holesOf(leaders[0])) === 0)
+    .sort((a, b) => compareTiebreak(holesOf(a), holesOf(b), order))
+  const winner = leaders.filter((t) => compareTiebreak(holesOf(t), holesOf(leaders[0]), order) === 0)
     .map((t) => teams[t].players.join(" / ")).join(" & ")
 
   const r = eventsTable.values.findIndex((row, idx) => idx > 0 && clean(row[EVENTS_COLS.event]) === matchEventId)
@@ -650,7 +719,7 @@ function winnerChange(eventsTable, matchTable, matchEventId, newScores, holesOf)
   queueCell(changes, eventsTable, r, EVENTS_COLS.status, "Played", "Events Status (F) = Played")
   // With a no-show in the event the sheet's Placement formula is off, so every place is written.
   const strict = Object.keys(noShowNames(matchEventId)).length > 0
-  return { changes: changes.concat(placementChanges(matchTable, teams, holesOf, strict)), winner: winner }
+  return { changes: changes.concat(placementChanges(matchTable, teams, holesOf, strict, order)), winner: winner }
 }
 
 // Submits one team (or every team with scores). With dryRun nothing is
@@ -691,9 +760,10 @@ function submitTeams(body, onlyTeam, force) {
   const appends = []
   const missing = []
   const newScores = {}
+  const championship = isChampionshipEvent(matchEventId)
   finished.forEach((plan) => {
     changes = changes.concat(holeByHoleChanges(holeTable, eventName, plan, appends))
-    changes = changes.concat(matchEntryChanges(matchTable, matchEventId, plan, missing))
+    changes = changes.concat(matchEntryChanges(matchTable, matchEventId, plan, missing, championship))
     newScores[plan.team] = plan.teamScore
   })
   const teamsNow = eventTeams(matchTable, matchEventId)
@@ -1819,7 +1889,10 @@ function setNoShow(body) {
   const score = mates.length ? table.values[mates[0]][MATCH_COLS.score] : ""
   if (clean(score) !== "") {
     set(r, MATCH_COLS.score, score)
-    set(r, MATCH_COLS.contributions, 0)
+    // Alt shot (Championship): both back to an even split.
+    const altShot = isChampionshipEvent(eventId)
+    set(r, MATCH_COLS.contributions, altShot ? ALT_SHOT_CONTRIBUTIONS : 0)
+    if (altShot) mates.forEach((m) => set(m, MATCH_COLS.contributions, ALT_SHOT_CONTRIBUTIONS))
   }
   sheet.deleteRow(record + 1)
   addBackToLiveScores(eventId, mateNames, name)
@@ -1839,7 +1912,7 @@ function fixPlacements(eventId, eventName) {
   const holeSheet = SpreadsheetApp.getActive().getSheetByName(HOLE_SHEET)
   const holeTable = holeSheet ? readTable(holeSheet) : { values: [] }
   const holesOf = (team) => holeScores(holeTable, eventName, teams[team].players, team)
-  placementChanges(matchTable, teams, holesOf, true)
+  placementChanges(matchTable, teams, holesOf, true, tiebreakOrder(eventId))
     .forEach((ch) => ch.table.sheet.getRange(ch.row + 1, ch.col + 1).setValue(ch.value))
 }
 
