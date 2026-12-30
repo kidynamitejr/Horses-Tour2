@@ -953,4 +953,18 @@
   .sch-result {
     padding: 8px 12px;
   }
+
+  /* Groupings: the Favored / Underdog badge sits on the RF line so the
+     names keep the full width */
+  .ev-table:not(.ev-table-recap) .ev-row {
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "team players players"
+      "team rf status"
+      "team together together";
+  }
+
+  .ev-table:not(.ev-table-recap) .ev-row .ev-status {
+    align-self: center;
+  }
 }
