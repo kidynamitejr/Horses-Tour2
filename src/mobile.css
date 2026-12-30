@@ -814,10 +814,21 @@
     padding: 8px 10px 8px 8px;
   }
 
+  /* Both teammates side by side on every team (names wrap if long) */
   .ev-players {
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 4px 12px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px;
+  }
+
+  .ev-player {
+    min-width: 0;
+  }
+
+  .ev-player-name {
+    white-space: normal;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
 
   .ev-player {
