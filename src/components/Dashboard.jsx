@@ -6,6 +6,7 @@ import {
   getMatchEntry,
 } from "../data/googleSheets"
 import { getPlayerSummaries } from "../utils/matchEntry"
+import { eventsInSeason, scheduleSeason } from "../utils/season"
 
 function Dashboard() {
   const [players, setPlayers] = useState([])
@@ -67,12 +68,12 @@ function Dashboard() {
 
         <h2>Events</h2>
 
-        <h3>{events.length}</h3>
+        <h3>{eventsInSeason(events, scheduleSeason(events)).length}</h3>
 
-        <p>2026 Season Events</p>
+        <p>{scheduleSeason(events)} Season Events</p>
 
         <p className="dashboard-card-subtext">
-          {events.filter((e) => e.Status && e.Status.trim().toLowerCase() === "planned").length} Remaining
+          {eventsInSeason(events, scheduleSeason(events)).filter((e) => !/played/i.test(e.Status || "")).length} Remaining
         </p>
 
       </div>
