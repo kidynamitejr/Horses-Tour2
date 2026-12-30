@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { getAllPars, saveAdminRow, savePars } from "../../data/liveScoring"
-import { IMPORT_SEASON, SEASON_EVENTS } from "./seasonImport"
+import { IMPORT_SEASON, SEASON_EVENTS, SEASON_PARS } from "./seasonImport"
 import { AdminField, AdminImageField } from "./AdminFields"
 import { rowFields, sheetDate, useAdminRows } from "./useAdminRows"
 
@@ -99,19 +99,28 @@ function EventsAdmin() {
   const fields = rowFields(header, EVENT_FIELDS, SKIP)
 
   const hasImportSeason = rows.some((r) => sheetDate(r.fields.Date)?.getFullYear() === IMPORT_SEASON)
+  const missingPars = Object.keys(SEASON_PARS).filter((c) => !courses.some((x) => x.course.toLowerCase() === c.toLowerCase()))
+  const importLabel = !hasImportSeason
+    ? `Add ${IMPORT_SEASON} schedule (${SEASON_EVENTS.length} events + course pars)`
+    : `Add pars for ${missingPars.length} new ${IMPORT_SEASON} course${missingPars.length === 1 ? "" : "s"}`
 
   async function importSeason() {
-    if (!window.confirm(`Add all ${SEASON_EVENTS.length} events of the ${IMPORT_SEASON} schedule to the Events tab?`)) return
+    if (!window.confirm(`${importLabel}?`)) return
+    const steps = [
+      ...(hasImportSeason ? [] : SEASON_EVENTS.map((e) => () => saveAdminRow("events", "", e))),
+      ...missingPars.map((c) => () => savePars(c, SEASON_PARS[c])),
+    ]
     try {
-      for (let i = 0; i < SEASON_EVENTS.length; i++) {
-        setImporting(`Adding ${i + 1} of ${SEASON_EVENTS.length}...`)
-        await saveAdminRow("events", "", SEASON_EVENTS[i])
+      for (let i = 0; i < steps.length; i++) {
+        setImporting(`Adding ${i + 1} of ${steps.length}...`)
+        await steps[i]()
       }
       setImporting(`${IMPORT_SEASON} schedule added.`)
     } catch (err) {
       setImporting(err.message || "Couldn't add the schedule - reload and try again.")
     } finally {
       reload()
+      loadPars()
     }
   }
 
@@ -160,9 +169,9 @@ function EventsAdmin() {
           <h3>Events</h3>
           <button type="button" onClick={() => open(null)}>+ Add event</button>
         </div>
-        {loaded && !hasImportSeason && (
+        {loaded && (!hasImportSeason || missingPars.length > 0) && (
           <button type="button" className="adx-save" onClick={importSeason} disabled={Boolean(importing) && importing.startsWith("Adding")}>
-            Add {IMPORT_SEASON} schedule ({SEASON_EVENTS.length} events)
+            {importLabel}
           </button>
         )}
         {importing && <p className="adx-muted">{importing}</p>}
