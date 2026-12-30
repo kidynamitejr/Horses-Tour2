@@ -56,6 +56,7 @@ function Schedule() {
   const [playerIds, setPlayerIds] = useState({})
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState("all")
+  const [pickedSeason, setPickedSeason] = useState(null)
 
   useEffect(() => {
 
@@ -114,7 +115,7 @@ function Schedule() {
 
   const winningsKey = events[0] ? Object.keys(events[0]).find((k) => /winnings/i.test(k)) : null
 
-  const list = events
+  const allEvents = events
     .map((e) => {
       const date = parseDate(e.Date)
       const type = (e["Event Type"] || "Regular").trim()
@@ -141,11 +142,17 @@ function Schedule() {
     })
     .sort((a, b) => (a.date && b.date ? a.date - b.date : Number(a.id) - Number(b.id)))
 
+  // One season at a time, by the event's year. Opens on the season of the
+  // next unplayed event (or the latest season once everything is played).
+  const seasons = [...new Set(allEvents.filter((e) => e.date).map((e) => e.date.getFullYear()))].sort()
+  const upcomingSeason = allEvents.find((e) => !e.complete && e.date)?.date.getFullYear()
+  const seasonYear = pickedSeason ?? upcomingSeason ?? seasons[seasons.length - 1] ?? new Date().getFullYear()
+  const list = allEvents.filter((e) => !e.date || e.date.getFullYear() === seasonYear)
+
   const nextEvent = list.find((e) => !e.complete)
   const completedCount = list.filter((e) => e.complete).length
   const majorsCount = list.filter((e) => e.isMajor || e.isChampionship).length
   const totalPurse = list.reduce((sum, e) => sum + (e.winner ? e.payout * e.winner.players.length : 0), 0)
-  const seasonYear = list.find((e) => e.date)?.date.getFullYear() ?? new Date().getFullYear()
 
   const shown = list.filter((e) =>
     filter === "all" ? true : filter === "upcoming" ? !e.complete : e.complete
@@ -199,6 +206,23 @@ function Schedule() {
           </div>
         </dl>
       </section>
+
+      {seasons.length > 1 && (
+        <div className="sch-filters sch-seasons" role="tablist" aria-label="Season">
+          {seasons.map((year) => (
+            <button
+              key={year}
+              type="button"
+              role="tab"
+              aria-selected={seasonYear === year}
+              className={seasonYear === year ? "active" : ""}
+              onClick={() => setPickedSeason(year)}
+            >
+              {year} Season
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="sch-filters" role="tablist" aria-label="Filter events">
         {[
