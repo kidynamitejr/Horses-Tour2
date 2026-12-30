@@ -2347,3 +2347,42 @@ input[type="number"] {
   opacity: .75;
   font-size: 14px;
 }
+
+/* Featured player: a shared top score shows both teammates */
+.featured-player-duo {
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.featured-player-duo .featured-player-avatar-ring {
+  display: block;
+}
+
+.featured-player-duo .featured-player-avatar-ring + .featured-player-avatar-ring {
+  margin-left: -22px;
+}
+
+.featured-player-duo .featured-player-image {
+  width: 120px;
+  height: 120px;
+}
+
+.featured-player-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 16px;
+}
+
+.featured-player-links a {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .featured-player-duo .featured-player-image {
+    width: 96px;
+    height: 96px;
+  }
+}
