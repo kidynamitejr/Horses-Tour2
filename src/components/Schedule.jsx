@@ -5,6 +5,7 @@ import { slugify } from "../utils/slugify"
 import { formatCurrency } from "../utils/winnings"
 import { CalendarIcon, FlagIcon, MapPinIcon, TrophyIcon } from "./Icons"
 import { headshotUrl, playerImageFallback } from "../utils/headshot"
+import { PHOTOS } from "../siteConfig"
 
 const BASE = import.meta.env.BASE_URL
 const COURSE_IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp"]
@@ -35,8 +36,13 @@ function formatToPar(value) {
 function CoursePhoto({ course }) {
   const [extIndex, setExtIndex] = useState(0)
 
-  if (!course || extIndex >= COURSE_IMAGE_EXTENSIONS.length) {
+  if (!course || extIndex > COURSE_IMAGE_EXTENSIONS.length) {
     return <div className="sch-photo-fallback"><FlagIcon size={28} /></div>
+  }
+
+  // No photo for this course yet: a stock fairway shot instead of a blank.
+  if (extIndex === COURSE_IMAGE_EXTENSIONS.length) {
+    return <img src={PHOTOS.treeLinedCourse} alt="" loading="lazy" onError={() => setExtIndex((i) => i + 1)} />
   }
 
   return (
