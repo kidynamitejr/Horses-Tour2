@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useParams, Link } from "react-router-dom"
 import { getNews } from "../data/googleSheets"
+import { getEventRecaps, isRecapId } from "../utils/eventRecaps"
 
 // The article split into paragraphs, with the optional second photo
 // placed partway through like an online news story.
@@ -41,7 +42,7 @@ function Article() {
 
   useEffect(() => {
     async function loadArticle() {
-      const data = await getNews()
+      const data = isRecapId(id) ? await getEventRecaps() : await getNews()
 
       const found = data.find(
         (a) => String(a["Article ID"]) === String(id)

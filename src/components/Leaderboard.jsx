@@ -3,6 +3,8 @@ import { Link } from "react-router-dom"
 import { getPlayers, getMatchEntry, getEvents } from "../data/googleSheets"
 import { getPlayerSummaries } from "../utils/matchEntry"
 import { playedSeasons, scheduleSeason, seasonByEventId, statsSeason } from "../utils/season"
+import SeasonRace from "./SeasonRace"
+import "../seasonRace.css"
 import { buildPlayerProfiles } from "../utils/playerProfile"
 import { ordinal } from "../utils/ordinal"
 import { UsaFlag, ChevronDownIcon } from "./Icons"
@@ -398,6 +400,9 @@ function Leaderboard() {
         Movement shows how many spots a player moved in the Horsewide standings after the most
         recent event. Tap any player for their recent results.
       </p>
+
+      <SeasonRace season={season} players={players} matchEntry={matchEntry} events={events} />
+
 
     </div>
 
