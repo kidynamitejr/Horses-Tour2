@@ -1,9 +1,80 @@
-// Rank, Total Power Score, Ranking Points Total, Events Played, Wins,
-// Runner Ups, and Top 3 Finishes are all season-running values that the
-// sheet repeats identically across every row for a given player (even
-// future/unplayed event rows), so it's safe to take them from the first
-// row found for that player.
-export function getPlayerSummaries(matchEntry) {
+import { seasonByEventId, statsSeason } from "./season"
+
+// Season standings for every player: Power Points, ranking points, the
+// Ranking Factor average, events played, wins, runner-ups and top 3s.
+//
+// Added up from each played Match Entry row of that season (Power Score
+// Earned, Match Ranking Points, Placement) plus Award Points given for that
+// season's events - not from the sheet's running-total columns, which add
+// up every event ever played. `season` defaults to the season of the most
+// recently played event (see statsSeason).
+//
+// Without the Events tab attached (matchEntry.events, set by getMatchEntry)
+// it falls back to the sheet's running totals.
+export function getPlayerSummaries(matchEntry, season) {
+
+  const events = matchEntry.events
+  if (!events) return sheetSummaries(matchEntry)
+
+  const year = season ?? statsSeason(matchEntry, events)
+  const years = seasonByEventId(events)
+  const inSeason = (eventId) => years[String(eventId ?? "").trim()] === year
+  const num = (v) => parseFloat(String(v ?? "").replace(/[^0-9.-]/g, "")) || 0
+
+  const summaries = {}
+  const blank = () => ({ rank: null, totalPowerScore: 0, rankingPointsTotal: 0, avgRankingPoints: 0, eventsPlayed: 0, wins: 0, runnerUps: 0, topThree: 0 })
+
+  matchEntry.forEach((row) => {
+
+    if (!row.Player) return
+
+    const name = row.Player.trim()
+
+    if (!summaries[name]) summaries[name] = blank()
+
+    if (!row.Contributions || !inSeason(row["Event ID"])) return
+
+    const s = summaries[name]
+    const placement = Number(row.Placement)
+
+    s.eventsPlayed += 1
+    s.rankingPointsTotal += num(row["Match Ranking Points"])
+    s.totalPowerScore += num(row["Power Score Earned"])
+    if (placement === 1) s.wins += 1
+    if (placement === 2) s.runnerUps += 1
+    if (placement >= 1 && placement <= 3) s.topThree += 1
+
+  })
+
+  ;(matchEntry.awards || []).forEach((award) => {
+    if (!inSeason(award.event)) return
+    const name = Object.keys(summaries).find((n) => n.toLowerCase() === (award.player || "").trim().toLowerCase())
+    if (name) summaries[name].totalPowerScore += Number(award.points) || 0
+  })
+
+  Object.values(summaries).forEach((s) => {
+    s.avgRankingPoints = s.eventsPlayed ? s.rankingPointsTotal / s.eventsPlayed : 0
+    s.rankingPointsTotal = Math.round(s.rankingPointsTotal * 100) / 100
+    s.totalPowerScore = Math.round(s.totalPowerScore * 100) / 100
+  })
+
+  // Rank by Ranking Factor among players who played (subs don't rank).
+  const ranked = Object.entries(summaries)
+    .filter(([name, s]) => s.eventsPlayed > 0 && !/\(sub\)/i.test(name))
+    .sort((a, b) => b[1].avgRankingPoints - a[1].avgRankingPoints)
+  ranked.forEach(([, s]) => {
+    s.rank = ranked.findIndex(([, q]) => q.avgRankingPoints === s.avgRankingPoints) + 1
+  })
+
+  return summaries
+
+}
+
+// The sheet's own running totals (every event ever played). Rank, Total
+// Power Score, Ranking Points Total, Events Played, Wins, Runner Ups, and
+// Top 3 Finishes repeat identically across every row for a player, so the
+// first row found is enough.
+function sheetSummaries(matchEntry) {
 
   const summaries = {}
 
