@@ -10,12 +10,12 @@ import "../wrapped.css"
 
 const DEFAULT_SEASON = 2026
 
-// Background music: "Victory Lap", an original track made for the site
+// Background music: "Full Gallop", a hard-hitting original track made for the site
 // (scripts/make-wrapped-song.py), so it's free to use. Browsers only allow
 // sound after a tap, so it starts right away when Wrapped is opened from
 // the home page, otherwise on the first tap. The speaker button mutes it,
 // and the choice is remembered.
-const SONG = `${import.meta.env.BASE_URL}audio/victory-lap.mp3`
+const SONG = `${import.meta.env.BASE_URL}audio/full-gallop.mp3`
 const MUTE_KEY = "wrappedMuted"
 
 function Cutout({ id, name, className = "" }) {
