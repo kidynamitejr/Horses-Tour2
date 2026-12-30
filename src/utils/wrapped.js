@@ -245,13 +245,6 @@ export function buildWrapped({ season, players, matchEntry, events, holeRows }) 
     })
   }
 
-  const birdies = leaders(standings, (s) => s.birdies, { min: 0 })
-  if (birdies) add({
-    id: "birdies", emoji: "🐦", title: "Birdie Machine", players: birdies.players,
-    stat: plural(birdies.value, "birdie"),
-    text: `${names(birdies)} had a hand in more birdies than anyone on tour, counted from every team scorecard of the season.`,
-  })
-
   const closer = leaders(standings.filter((s) => s.backCards >= 2), (s) => s.backNine, { low: true })
   if (closer) add({
     id: "closer", emoji: "🔒", title: "Back-Nine Closer", players: closer.players,

@@ -12,6 +12,7 @@ import { slugify } from "../utils/slugify"
 import { ordinal } from "../utils/ordinal"
 import { getPartnershipHistory, partnershipLabel } from "../utils/partnership"
 import { completedEventIds } from "../utils/eventStatus"
+import { eventDate } from "../utils/season"
 import { getEventForecast } from "../utils/weather"
 import { headshotUrl, playerImageFallback } from "../utils/headshot"
 
@@ -186,30 +187,21 @@ function NextEventFeature() {
   // soon as the last card of the round is in.
   const finishedIds = completedEventIds(events)
 
-  const nextEvent = schedule
+  // Picked from the Events tab, which has every season's events (the
+  // Schedule tab only lists 2026).
+  const nextEvent = events
     .filter((event) => {
-      if (!event.Date) return false
+      if (!event["Event Name"]) return false
       if (finishedIds.has((event["Event ID"] || "").trim())) return false
-
-      const eventDate = new Date(event.Date)
-
-      if (isNaN(eventDate)) return false
-
-      eventDate.setHours(0, 0, 0, 0)
-
-      return eventDate >= today
+      const date = eventDate(event.Date)
+      return Boolean(date) && date >= today
     })
-    .sort((a, b) => new Date(a.Date) - new Date(b.Date))[0]
+    .sort((a, b) => eventDate(a.Date) - eventDate(b.Date))[0]
 
   let daysUntilNextEvent = null
 
-  if (nextEvent?.Date) {
-    const eventDate = new Date(nextEvent.Date)
-    if (!isNaN(eventDate)) {
-      eventDate.setHours(0, 0, 0, 0)
-      daysUntilNextEvent = Math.round((eventDate - today) / (1000 * 60 * 60 * 24))
-    }
-  }
+  const nextDate = nextEvent ? eventDate(nextEvent.Date) : null
+  if (nextDate) daysUntilNextEvent = Math.round((nextDate - today) / (1000 * 60 * 60 * 24))
 
   const nextEventId = nextEvent?.["Event ID"]
   const nextEventDate = nextEvent?.Date
@@ -282,8 +274,8 @@ function NextEventFeature() {
 
   const eventNameById = {}
 
-  schedule.forEach((e) => {
-    eventNameById[e["Event ID"]] = e["Event Name"].trim()
+  ;[...schedule, ...events].forEach((e) => {
+    if (e["Event Name"]) eventNameById[e["Event ID"]] = e["Event Name"].trim()
   })
 
   // Favored team = whichever pairing has the highest combined Ranking

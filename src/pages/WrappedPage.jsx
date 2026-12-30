@@ -4,7 +4,7 @@ import confetti from "canvas-confetti"
 
 import { getEvents, getHoleByHole, getMatchEntry, getPlayers } from "../data/googleSheets"
 import { buildWrapped, joinNames, ordinalShort, toPar } from "../utils/wrapped"
-import { cutoutUrl, headshotUrl, nextPlayerImage, playerImageFallback } from "../utils/headshot"
+import { cutoutUrl, nextPlayerImage } from "../utils/headshot"
 import { LOGO } from "../siteConfig"
 import "../wrapped.css"
 
@@ -15,8 +15,13 @@ function Cutout({ id, name, className = "" }) {
   return <img className={className} src={src} alt={name} onError={() => setSrc(nextPlayerImage)} />
 }
 
+// A player's cut-out photo standing on a grey panel, like the player cards.
 function Face({ id, name }) {
-  return <img className="wr-face" src={headshotUrl(id)} alt={name} onError={playerImageFallback} />
+  return (
+    <span className="wr-face">
+      <Cutout id={id} name={name} className="wr-face-photo" />
+    </span>
+  )
 }
 
 const fmt = (n, d = 2) => (Number.isFinite(n) ? n.toFixed(d) : "–")
@@ -269,7 +274,7 @@ function StandoutSlide({ item, data }) {
       <span className="wr-emoji" aria-hidden="true">{item.emoji}</span>
       <span className="wr-kicker">{data.season} award</span>
       <h2 className="wr-title">{item.title}</h2>
-      <div className={`wr-standout-faces${item.players.length > 3 ? " is-many" : ""}`}>
+      <div className={`wr-standout-faces${item.players.length > 3 ? " is-many" : item.players.length > 1 ? " is-few" : ""}`}>
         {item.players.map((p) => (
           <Face key={p.name} id={p.id} name={p.name} />
         ))}

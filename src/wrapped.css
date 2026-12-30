@@ -314,8 +314,15 @@
 
 .wr-emoji { font-size: 64px; line-height: 1; margin-bottom: 10px; animation: wr-pop .6s cubic-bezier(.2, .9, .3, 1.5) both; }
 .wr-standout-faces { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
-.wr-face { width: 108px; height: 108px; border-radius: 50%; object-fit: cover; border: 4px solid var(--wr-accent); box-shadow: 0 10px 30px rgba(0, 0, 0, .35); background: rgba(255, 255, 255, .15); }
-.wr-standout-faces.is-many .wr-face { width: 64px; height: 64px; border-width: 3px; }
+.wr-face {
+  display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
+  width: 150px; height: 170px; padding-top: 10px; border-radius: 18px;
+  border: 3px solid var(--wr-accent); box-shadow: 0 10px 30px rgba(0, 0, 0, .35);
+  background: radial-gradient(circle at 50% 30%, #a3a8ae 0%, #7a7f86 45%, #50555b 100%);
+}
+.wr-face-photo { display: block; height: 100%; max-width: 100%; object-fit: contain; object-position: bottom center; filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .3)); }
+.wr-standout-faces.is-few .wr-face { width: 104px; height: 124px; }
+.wr-standout-faces.is-many .wr-face { width: 80px; height: 94px; border-width: 2px; border-radius: 12px; padding-top: 6px; }
 .wr-stat-pill { display: inline-block; background: var(--wr-accent); color: #111; font-weight: 900; font-family: var(--font-display); font-size: 22px; padding: 6px 18px; border-radius: 999px; margin-bottom: 8px; }
 
 .wr-awards { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
@@ -331,7 +338,7 @@
 
 .wr-card { margin-top: 16px; background: linear-gradient(160deg, #1b2735, #0b3157); border: 1px solid rgba(255, 255, 255, .15); border-radius: 22px; padding: 18px; text-align: left; animation: wr-in .5s ease; }
 .wr-card-top { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
-.wr-card-top .wr-face { width: 72px; height: 72px; border-width: 3px; }
+.wr-card-top .wr-face { width: 76px; height: 88px; flex: none; border-width: 2px; border-radius: 12px; padding-top: 6px; }
 .wr-card-top strong { display: block; font-family: var(--font-display); font-size: 24px; font-weight: 900; }
 .wr-card-top span { font-size: 14px; opacity: .9; }
 .wr-card-top b { color: var(--wr-accent); }
