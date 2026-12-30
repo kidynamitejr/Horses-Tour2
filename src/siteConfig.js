@@ -42,6 +42,8 @@ export const COURSES = [
   { name: "Carter Plantation", image: `${BASE}images/courses/carter-plantation.jpg` },
   { name: "Webb Memorial", image: `${BASE}images/courses/webb-memorial.jpg` },
   { name: "Tamahka Trails", image: `${BASE}images/courses/tamahka-trails.jpg` },
+  { name: "English Turn", image: `${BASE}images/courses/english-turn.jpg` },
+  { name: "Bayou Oaks South", image: `${BASE}images/courses/bayou-oaks-south.jpg` },
 ]
 
 // Live scoring web app (Google Apps Script - see scripts/live-scoring.gs).
