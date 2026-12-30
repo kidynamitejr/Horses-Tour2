@@ -15,6 +15,7 @@ import {
   UsersIcon,
   ArrowRightIcon,
 } from "../components/Icons"
+import { SHOW_POWER_POINTS } from "../features"
 
 function SectionHeading({ eyebrow, title, children, link }) {
   return (
@@ -177,9 +178,9 @@ function Home() {
             to="/leaderboard"
             cta="View Leaderboard"
           >
-            Every event moves the standings. Follow ranking points, power
-            points and the championship race as it unfolds, updated straight
-            from the scorecard after every round.
+            {SHOW_POWER_POINTS
+              ? "Every event moves the standings. Follow ranking points, power points and the championship race as it unfolds, updated straight from the scorecard after every round."
+              : "Every event moves the standings. Follow ranking points and the championship race as it unfolds, updated straight from the scorecard after every round."}
           </FeatureSplit>
 
           <FeatureSplit

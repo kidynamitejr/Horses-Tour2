@@ -6,6 +6,7 @@ import {
   getMatchEntry,
 } from "../data/googleSheets"
 import { getPlayerSummaries } from "../utils/matchEntry"
+import { SHOW_POWER_POINTS } from "../features"
 import { eventsInSeason, scheduleSeason } from "../utils/season"
 
 function Dashboard() {
@@ -36,6 +37,7 @@ function Dashboard() {
   return (
     <section className="dashboard-grid">
 
+      {SHOW_POWER_POINTS && (
       <div className="dashboard-card leader">
 
         <h2>Power Points Leader</h2>
@@ -53,6 +55,7 @@ function Dashboard() {
         )}
 
       </div>
+      )}
 
       <div className="dashboard-card players">
 

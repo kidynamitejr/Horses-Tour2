@@ -14,6 +14,7 @@ import {
   NewspaperIcon, ShieldIcon, SwapIcon, TargetIcon, TrophyIcon, UsersIcon,
 } from "../components/Icons"
 import { adminSignIn, adminSignOut, getAdminPassword, liveScoringReady } from "../data/liveScoring"
+import { SHOW_POWER_POINTS } from "../features"
 
 // Admin: the commissioner's tools behind a password - matchmaking, the
 // round dashboard and scorecard fixes, events (and course pars), awarded
@@ -31,7 +32,8 @@ const GROUPS = [
       { id: "matchmaking", label: "Auto Matchmaking", icon: SwapIcon },
       { id: "round", label: "Round", icon: FlagIcon },
       { id: "events", label: "Events", icon: CalendarIcon },
-      { id: "awards", label: "Award Points", icon: TargetIcon },
+      // Award Points only feeds Power Points, parked for now (src/features.js).
+      ...(SHOW_POWER_POINTS ? [{ id: "awards", label: "Award Points", icon: TargetIcon }] : []),
     ],
   },
   {
@@ -199,7 +201,7 @@ function AdminPage() {
           {tab === "matchmaking" && <AutoMatchmakingPage />}
           {tab === "round" && <RoundAdmin />}
           {tab === "events" && <EventsAdmin />}
-          {tab === "awards" && <AwardsAdmin />}
+          {SHOW_POWER_POINTS && tab === "awards" && <AwardsAdmin />}
           {tab === "champions" && <ChampionsAdmin />}
           {tab === "players" && <PlayersAdmin />}
           {tab === "sponsors" && <SponsorStatsPage />}

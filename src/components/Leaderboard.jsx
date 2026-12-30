@@ -7,6 +7,7 @@ import { buildPlayerProfiles } from "../utils/playerProfile"
 import { ordinal } from "../utils/ordinal"
 import { UsaFlag, ChevronDownIcon } from "./Icons"
 import { headshotUrl, cutoutUrl, nextPlayerImage, playerImageFallback } from "../utils/headshot"
+import { SHOW_POWER_POINTS } from "../features"
 
 // Ranks every player by their average Match Ranking Points using only
 // played rows through (and including) maxEventId - lets us reconstruct
@@ -60,7 +61,7 @@ function withRanks(players, value) {
 
 const posLabel = (p) => (p.computedRank ? `${p.tied ? "T" : ""}${p.computedRank}` : "–")
 
-const BOARDS = {
+const ALL_BOARDS = {
   horsewide: {
     label: "Horsewide",
     title: "Horsewide Standings",
@@ -80,6 +81,11 @@ const BOARDS = {
     format: (v) => (Number.isFinite(v) ? String(Math.round(v)) : "-"),
   },
 }
+
+// Power Points are parked for now (see src/features.js).
+const BOARDS = SHOW_POWER_POINTS
+  ? ALL_BOARDS
+  : Object.fromEntries(Object.entries(ALL_BOARDS).filter(([key]) => key !== "power"))
 
 function Cutout({ id, name }) {
   const [src, setSrc] = useState(cutoutUrl(id))
@@ -226,6 +232,7 @@ function Leaderboard() {
           </div>
         )}
 
+        {Object.keys(BOARDS).length > 1 && (
         <div className="lb2-tabs" role="tablist" aria-label="Standings">
           {Object.entries(BOARDS).map(([key, b]) => (
             <button
@@ -243,6 +250,7 @@ function Leaderboard() {
             </button>
           ))}
         </div>
+        )}
       </div>
 
       {podium.length > 0 && (
